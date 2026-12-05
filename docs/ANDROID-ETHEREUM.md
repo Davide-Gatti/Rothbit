@@ -33,9 +33,22 @@ Riferimenti: [Blueprint Render](https://render.com/docs/blueprint-spec),
 
 ## Build verificata
 
-Dopo la pubblicazione, creare `.env.android` da `.env.android.example` con
-l'indirizzo HTTPS effettivamente assegnato e il token di accesso al proxy.
-Non copiare la chiave Pimlico in questo file.
+Dopo la pubblicazione, creare `.env.android` nella radice del progetto con
+queste variabili:
+
+```dotenv
+EXPO_PUBLIC_WALLET_NETWORK=testnet
+EXPO_PUBLIC_ETHEREUM_PROXY_URL=
+EXPO_PUBLIC_ETHEREUM_ACCESS_TOKEN=
+EXPO_PUBLIC_MOONPAY_API_KEY=
+EXPO_PUBLIC_MOONPAY_ENVIRONMENT=sandbox
+EXPO_PUBLIC_MOONPAY_SIGNING_ENDPOINT=
+EXPO_PUBLIC_MOONPAY_ACCESS_TOKEN=
+```
+
+Compilare l'indirizzo HTTPS e il token del proxy Ethereum, quindi i valori
+dell'ambiente MoonPay sandbox indicati nella [guida MoonPay](ANDROID-MOONPAY.md).
+Lasciare la chiave Pimlico e il segreto MoonPay nelle configurazioni dei servizi.
 
 ```sh
 npm run apk:android

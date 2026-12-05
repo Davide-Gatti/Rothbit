@@ -8,6 +8,8 @@ node_modules.partial-bare-install/
 npm-debug.log*
 .env*
 !.env*.example
+/.env.android.example
+/.env.moonpay.example
 
 # Impostazioni locali dell’editor.
 .vscode/
