@@ -19,9 +19,10 @@ npm-debug.log*
 /modules/*/android/.cxx/
 /modules/*/android/.gradle/
 
-# Documento legale pubblicato.
+# Documenti legali pubblicati.
 /legal/*
 !/legal/atto_destinazione.pdf
+!/legal/COPYRIGHT.md
 
 # Immagini sorgente conservate localmente.
 /frontend/images/b-ai-gold.png
