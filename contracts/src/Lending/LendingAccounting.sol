@@ -76,9 +76,10 @@ abstract contract LendingAccounting is LendingStorage {
         checkAsset(_asset);
 
         Reserve memory reserve = reserves[_asset];
-        return reserve.lent == 0
+        uint assets = lenderAssets(reserve);
+        return assets == 0
             ? 0
-            : Math.mulDiv(borrowRate(_asset), reserve.borrowed, reserve.lent)
+            : Math.mulDiv(borrowRate(_asset), reserve.borrowed, assets)
         ;
     }
 
@@ -92,8 +93,18 @@ abstract contract LendingAccounting is LendingStorage {
         Reserve memory reserve = getReserve(_asset);
         return reserve.lendShares == 0
             ? 0
-            : Math.mulDiv(userLendShares[_user][_asset], reserve.lent, reserve.lendShares)
+            : Math.mulDiv(userLendShares[_user][_asset], lenderAssets(reserve), reserve.lendShares)
         ;
+    }
+
+
+
+
+
+    /// @notice Valore delle quote al netto del debito registrato come perdita.
+    function lenderAssets(Reserve memory _reserve) internal pure returns(uint) {
+
+        return _reserve.lent - _reserve.deficit;
     }
 
 
@@ -198,6 +209,42 @@ abstract contract LendingAccounting is LendingStorage {
         if (interest > 0) {
 
             emit Accrued(_asset, interest);
+        }
+
+        settleReserveWithoutDepositors(_asset);
+    }
+
+
+
+
+
+    /// @notice Estingue il deficit quando le sole quote rimaste sono quelle della pool.
+    function settleReserveWithoutDepositors(address _asset) internal {
+
+        Reserve storage reserve = reserves[_asset];
+        uint deficit = reserve.deficit;
+        if (deficit == 0 && (reserve.lent > 0 || reserve.lendShares == 0)) {
+
+            return;
+        }
+        uint poolShares = userLendShares[address(this)][_asset];
+        if (reserve.lendShares != poolShares) {
+
+            return;
+        }
+        if (deficit > 0) {
+
+            reserve.lent -= deficit;
+            reserve.deficit = 0;
+            emit DeficitWrittenOff(_asset, deficit);
+        }
+
+        // Le quote della pool con attivi restano coperte da liquidità o prestiti.
+        if (poolShares > 0 && reserve.lent == 0) {
+
+            userLendShares[address(this)][_asset] = 0;
+            reserve.lendShares = 0;
+            emit ResidualCollateralBurned(_asset, poolShares);
         }
     }
 

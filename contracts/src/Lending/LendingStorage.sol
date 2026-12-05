@@ -29,11 +29,11 @@ abstract contract LendingStorage is OwnableUpgradeable, ReentrancyGuard {
     }
 
 
-    // lent = cash + borrowed + deficit. Le quote non sono token trasferibili.
+    // lent = cash + borrowed + deficit. Le quote valgono complessivamente lent - deficit.
     struct Reserve {
         
         uint cash;            // Token disponibili per prelievi e prestiti.
-        uint lent;            // Crediti complessivi dei lenders.
+        uint lent;            // Crediti lordi, incluso il deficit ancora da coprire.
         uint borrowed;        // Debiti ancora remunerati, inclusi gli interessi.
         uint lendShares;      // Totale delle quote interne che rappresentano i crediti dei lenders nella riserva.
         uint debtShares;      // Totale delle quote interne che rappresentano i debiti degli utenti nella riserva.
@@ -64,4 +64,7 @@ abstract contract LendingStorage is OwnableUpgradeable, ReentrancyGuard {
     event Liquidated(address indexed user, address indexed liquidator, address debtAsset, address collateralAsset, uint repaid, uint shares);
     event DeficitRecorded(address indexed user, address indexed asset, uint amount);
     event DeficitCovered(address indexed user, address indexed asset, uint amount);
+    event DeficitWrittenOff(address indexed asset, uint amount);
+    event ResidualCollateralSeized(address indexed user, address indexed asset, uint shares);
+    event ResidualCollateralBurned(address indexed asset, uint shares);
 }

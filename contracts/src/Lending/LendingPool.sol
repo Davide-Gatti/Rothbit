@@ -93,7 +93,7 @@ contract LendingPool is LendingAccounting {
         uint newShares = reserve.lendShares == 0
 
             ? _amount
-            : Math.mulDiv(_amount, reserve.lendShares, reserve.lent)
+            : Math.mulDiv(_amount, reserve.lendShares, lenderAssets(reserve))
         ;
 
         require(newShares > 0, "Supply too small");
@@ -124,7 +124,7 @@ contract LendingPool is LendingAccounting {
 
 
 
-    /// @notice Ritira il token scelto bruciando le quote del chiamante. Il massimo uint ritira tutto.
+    /// @notice Il massimo uint ritira tutto o chiude le quote senza valore in una riserva in deficit.
     function withdraw(address _asset, uint _amount) external nonReentrant {
 
 
@@ -136,17 +136,22 @@ contract LendingPool is LendingAccounting {
         Reserve storage reserve = reserves[_asset];
 
         uint depositedAmount = depositBalance(msg.sender, _asset);
-        if (_amount == type(uint).max) {
+        bool withdrawAll = _amount == type(uint).max;
+        if (withdrawAll) {
 
             _amount = depositedAmount;
         }
-        require(_amount > 0 && _amount <= depositedAmount && _amount <= reserve.cash, "Invalid withdrawal");
+        require(_amount <= depositedAmount && _amount <= reserve.cash, "Invalid withdrawal");
+        require(
+            _amount > 0 || (withdrawAll && reserve.deficit > 0 && userLendShares[msg.sender][_asset] > 0),
+            "Invalid withdrawal"
+        );
 
         // Calcola le quote da bruciare; il prelievo totale chiude tutte le quote.
         uint sharesToBurn = _amount == depositedAmount
         
             ? userLendShares[msg.sender][_asset]
-            : Math.mulDiv(_amount, reserve.lendShares, reserve.lent, Math.Rounding.Ceil)
+            : Math.mulDiv(_amount, reserve.lendShares, lenderAssets(reserve), Math.Rounding.Ceil)
         ;
 
         require(_amount == depositedAmount || sharesToBurn < userLendShares[msg.sender][_asset], "Withdraw full balance");
@@ -162,8 +167,10 @@ contract LendingPool is LendingAccounting {
         reserve.lent -= _amount;
         reserve.cash -= _amount;
 
+        settleReserveWithoutDepositors(_asset);
+
         // Controlla la copertura usando il saldo successivo al prelievo.
-        if (userDebtShares[msg.sender][TAG] + userDebtShares[msg.sender][USDT] > 0) {
+        if (_amount > 0 && userDebtShares[msg.sender][TAG] + userDebtShares[msg.sender][USDT] > 0) {
 
             checkRiskIncrease(msg.sender);
         }
@@ -174,7 +181,10 @@ contract LendingPool is LendingAccounting {
 
         //𝐈𝐍𝐓𝐄𝐑𝐀𝐂𝐓𝐈𝐎𝐍𝐒
 
-        transferOut(_asset, _amount);
+        if (_amount > 0) {
+
+            transferOut(_asset, _amount);
+        }
 
         emit Withdrawn(msg.sender, _asset, _amount);
     }
@@ -286,7 +296,7 @@ contract LendingPool is LendingAccounting {
         uint repayAmount = Math.min(
 
             _maxRepay,
-            Math.mulDiv(debtBalance(_user, _debtAsset), risk[_debtAsset].closeFactor, BPS, Math.Rounding.Ceil)
+            liquidationRepayCap(_debtAsset, debtBalance(_user, _debtAsset))
         );
 
         uint collateralLimit = liquidationLimit(_user, _debtAsset, _collateralAsset);
@@ -323,8 +333,7 @@ contract LendingPool is LendingAccounting {
 
         // Senza altre garanzie, separa il debito residuo dal debito remunerato.
         if (userLendShares[_user][TAG] == 0 && userLendShares[_user][USDT] == 0) {
-            recordDeficit(_user, TAG);
-            recordDeficit(_user, USDT);
+            recordPositionDeficit(_user);
         }
     }
 
@@ -332,7 +341,29 @@ contract LendingPool is LendingAccounting {
 
 
 
-    /// @notice Copre volontariamente il deficit senza assegnare quote al versante.
+    /// @notice Registra la perdita di una posizione insolvente quando nessuna garanzia consente un rimborso.
+    function closeInsolventPosition(address _user) external nonReentrant {
+
+        updateReserves();
+
+        uint tagDebt = debtBalance(_user, TAG);
+        uint usdtDebt = debtBalance(_user, USDT);
+        uint debtValue = tokenValue(TAG, tagDebt, true) + usdtDebt;
+        uint collateralValue = tokenValue(TAG, depositBalance(_user, TAG), false) + depositBalance(_user, USDT);
+
+        require(collateralValue < debtValue, "Position solvent");
+        require(!hasLiquidation(_user, TAG, tagDebt) && !hasLiquidation(_user, USDT, usdtDebt), "Repayment available");
+
+        seizeResidualCollateral(_user, TAG);
+        seizeResidualCollateral(_user, USDT);
+        recordPositionDeficit(_user);
+    }
+
+
+
+
+
+    /// @notice Copre volontariamente il deficit a beneficio pro rata delle quote ancora in circolazione.
     function coverDeficit(address _asset, uint _amount) external nonReentrant {
 
         //𝐂𝐇𝐄𝐂𝐊𝐒
@@ -381,6 +412,55 @@ contract LendingPool is LendingAccounting {
         require(_config.optimalUsage > 0 && _config.optimalUsage < BPS, "Invalid utilization");
 
         require(_config.baseRate <= BPS && _config.slope1 <= BPS && _config.slope2 <= BPS, "Invalid rate");
+    }
+
+
+
+
+
+    function liquidationRepayCap(address _asset, uint _debtAmount) private view returns(uint) {
+
+        return Math.mulDiv(_debtAmount, risk[_asset].closeFactor, BPS, Math.Rounding.Ceil);
+    }
+
+
+
+
+
+    /// @notice Verifica se almeno una garanzia copre il rimborso di una quota di debito.
+    function hasLiquidation(address _user, address _debtAsset, uint _debtAmount) private view returns(bool) {
+
+        if (_debtAmount == 0) {
+
+            return false;
+        }
+        Reserve storage reserve = reserves[_debtAsset];
+
+        // È la soglia alla quale l'arrotondamento per difetto di reduceDebt brucia almeno una quota.
+        uint minimumRepayment = Math.ceilDiv(reserve.borrowed, reserve.debtShares);
+
+        return liquidationRepayCap(_debtAsset, _debtAmount) >= minimumRepayment
+            && (liquidationLimit(_user, _debtAsset, TAG) >= minimumRepayment
+                || liquidationLimit(_user, _debtAsset, USDT) >= minimumRepayment)
+        ;
+    }
+
+
+
+
+
+    /// @notice Vincola le quote residue alla pool per sottrarle al debitore senza assegnarle al chiamante.
+    function seizeResidualCollateral(address _user, address _asset) private {
+
+        uint shares = userLendShares[_user][_asset];
+        if (shares == 0) {
+
+            return;
+        }
+        userLendShares[_user][_asset] = 0;
+        userLendShares[address(this)][_asset] += shares;
+
+        emit ResidualCollateralSeized(_user, _asset, shares);
     }
 
 
@@ -441,7 +521,7 @@ contract LendingPool is LendingAccounting {
 
                 collateralAmount,
                 collateralReserve.lendShares,
-                collateralReserve.lent,
+                lenderAssets(collateralReserve),
                 Math.Rounding.Ceil
             );
         }
@@ -454,7 +534,19 @@ contract LendingPool is LendingAccounting {
 
 
 
-    /// @notice Separa il debito rimasto senza garanzie: il deficit non produce più interessi.
+    function recordPositionDeficit(address _user) private {
+
+        recordDeficit(_user, TAG);
+        recordDeficit(_user, USDT);
+        settleReserveWithoutDepositors(TAG);
+        settleReserveWithoutDepositors(USDT);
+    }
+
+
+
+
+
+    /// @notice Separa il debito senza garanzie e riduce il valore di tutte le quote della riserva.
     function recordDeficit(address _user, address _asset) private {
 
         if (userDebtShares[_user][_asset] == 0) {
