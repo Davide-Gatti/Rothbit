@@ -19,10 +19,9 @@ npm-debug.log*
 /modules/*/android/.cxx/
 /modules/*/android/.gradle/
 
-# File ausiliari LaTeX.
-/legal/*.aux
-/legal/*.log
-/legal/*.out
+# Documento legale pubblicato.
+/legal/*
+!/legal/atto_destinazione.pdf
 
 # Immagini sorgente conservate localmente.
 /frontend/images/b-ai-gold.png
