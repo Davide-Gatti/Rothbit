@@ -1,1 +1,0 @@
-timeout --signal=INT --kill-after=30s 40m kontrol prove --match-test PoolFormal.test_conversionRedeem --match-test TokenFailuresFormal.test_reentrantRollback --workers 2 --max-frontier-parallel 1 --no-fail-fast --step-timeout 300 

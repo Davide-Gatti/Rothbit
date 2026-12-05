@@ -1,1 +1,0 @@
-Resume of historical compiled artifacts, without build. The manifest records the working tree at invocation; Property.sol has changed since the historical build. Authoritative proof inputs: ../campaign-1/manifest.json; bytecode: ../proven-bytecode.json. See REPORT.md for current-bytecode comparison. Timeout/incomplete, not a confirmed counterexample.

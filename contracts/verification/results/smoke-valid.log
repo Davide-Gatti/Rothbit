@@ -1,9 +1,0 @@
-🏃 Running Kontrol proofs 🏃 
- Add `--verbose` to `kontrol prove` for more details!
-Selected functions: test%Smoke.test_valid(uint256)
-Running setup functions in parallel: 
-
-Running test functions in parallel: test%Smoke.test_valid(uint256)
-test%Smoke.test_val… PASSED: 3 nodes: 0 pending|1 passed|0 failing|0 vacuous|0 …
-✨ PROOF PASSED ✨ test%Smoke.test_valid(uint256):1
-⏳ Time: 19s ⏳

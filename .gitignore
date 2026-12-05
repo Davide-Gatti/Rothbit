@@ -36,3 +36,9 @@ npm-debug.log*
 /frontend/images/receive.png
 /frontend/images/send.png
 /frontend/images/tron.png
+
+# Sorgenti e test dei contratti pubblicati.
+/contracts/*
+!/contracts/lib/
+!/contracts/src/
+!/contracts/test/

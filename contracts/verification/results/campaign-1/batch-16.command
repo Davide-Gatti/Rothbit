@@ -1,1 +1,0 @@
-timeout --signal=INT --kill-after=30s 20m kontrol prove --match-test TAGDeployFormal.test_allowance\( --match-test TAGDeployFormal.test_initialSupplyAndTransfer\( --workers 2 --max-frontier-parallel 1 --reinit --no-fail-fast --step-timeout 300 

@@ -1,1 +1,0 @@
-timeout --signal=INT --kill-after=30s 5m kontrol prove --match-test PoolFormal.test_initialLiquidity --match-test PoolFormal.test_roundTrip --workers 2 --max-frontier-parallel 1 --no-fail-fast --step-timeout 60 

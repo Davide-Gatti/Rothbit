@@ -1,1 +1,0 @@
-timeout --signal=INT --kill-after=30s 20m kontrol prove --match-test TokenFailuresFormal.test_emptyReturn\( --match-test TokenFailuresFormal.test_reentrantRollback\( --workers 2 --max-frontier-parallel 1 --reinit --no-fail-fast --step-timeout 300 
