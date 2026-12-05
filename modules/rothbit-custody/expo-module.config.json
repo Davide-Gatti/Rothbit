@@ -1,0 +1,1 @@
+{"platforms":["android"],"android":{"modules":["com.rothbit.custody.RothbitCustodyModule","com.rothbit.custody.RothbitSystemBarsModule"]}}

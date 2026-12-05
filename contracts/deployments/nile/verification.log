@@ -1,0 +1,124 @@
+{
+    "checkedAt": "2026-10-09T17:21:53.909Z",
+    "chainId": 3448148188,
+    "transactions": {
+        "TAG": {
+            "txId": "b5b006351436ed7625724a6f8798934d39e7eb34f0eb7ac17032950bc3849a0c",
+            "block": 71677425,
+            "feeSun": 84151000,
+            "energy": 778590,
+            "result": "SUCCESS"
+        },
+        "LiquidityPool": {
+            "txId": "4db369717611ce0abf7971d841f6a505fe668a4f99990df9efb03bfba263e9f2",
+            "block": 71677445,
+            "feeSun": 319755800,
+            "energy": 3020888,
+            "result": "SUCCESS"
+        },
+        "TransparentUpgradeableProxy": {
+            "txId": "d6e64a66d2fee19b7b7774a6b26f4ac4cb306f4daf0fb46eaace42ff62faaea3",
+            "block": 71677465,
+            "feeSun": 70366900,
+            "energy": 655749,
+            "result": "SUCCESS"
+        },
+        "TAG.setPool": {
+            "txId": "27975826858c00defbbe4764e6ad3e82b952b4d01ba0df5dac6e132df4f00122",
+            "block": 71677508,
+            "feeSun": 2310600,
+            "energy": 23106,
+            "result": "SUCCESS"
+        },
+        "Property": {
+            "txId": "37ff9040e12a3856d1ac33c5aa75d17fb37d19496679a2a54ceb25df826b23a4",
+            "block": 71678484,
+            "feeSun": 118929000,
+            "energy": 1100390,
+            "result": "SUCCESS"
+        },
+        "Pool.addAllowedProperty": {
+            "txId": "ba02ab242813ce7841ed0bb4e83e456ea3326cbfe22fc668c4197aedef30d84b",
+            "block": 71678505,
+            "feeSun": 2429500,
+            "energy": 21155,
+            "result": "SUCCESS"
+        },
+        "Property.setPool": {
+            "txId": "43d25c95cd330cf55844152abf443d928596da7a3814cc72a37b8206fba365ec",
+            "block": 71678524,
+            "feeSun": 2642000,
+            "energy": 23280,
+            "result": "SUCCESS"
+        },
+        "Property.transfer": {
+            "txId": "71545d76ca87592ac56767fafb18bb68803c507dc54ba012cd8c66b67ccee206",
+            "block": 71678772,
+            "feeSun": 3151600,
+            "result": "SUCCESS"
+        }
+    },
+    "checks": {
+        "runtimeHashes": "passed",
+        "ownersAndLinks": "passed",
+        "tagSupply": "0",
+        "tagValue": "0",
+        "reserveUSDT": "0",
+        "reserveTAG": "0",
+        "totalLiquidity": "0",
+        "proxySlots": "passed",
+        "proxyCannotReinitialize": {
+            "result": "rejected as expected",
+            "revertData": "f92ee8a9"
+        },
+        "implementationCannotInitialize": {
+            "result": "rejected as expected",
+            "revertData": "f92ee8a9"
+        },
+        "ownerCannotMintTAG": {
+            "result": "rejected as expected",
+            "revertData": "08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000001343616c6c6572206d75737420626520706f6f6c00000000000000000000000000"
+        },
+        "propertyTransfer": {
+            "contract": "TYHKiTLXF9n9yybWGcKSFrSQY2qpe5girg",
+            "sender": "TYb2sanu4gBP1dfFzSc4Ap5WDSecfxjws1",
+            "recipient": "TXyANctgR92QW4RAGpHSYkPJ39GPcyo63U",
+            "amountUnits": "21000000000000",
+            "after": {
+                "sender": "0",
+                "recipient": "21000000000000",
+                "owner": "TYb2sanu4gBP1dfFzSc4Ap5WDSecfxjws1",
+                "valueUnits": "100000000000"
+            },
+            "result": "passed"
+        },
+        "property": {
+            "address": "TYHKiTLXF9n9yybWGcKSFrSQY2qpe5girg",
+            "config": {
+                "name": "Rothbit Demo Property",
+                "symbol": "RDEMO",
+                "valueUSD": "100000",
+                "valueUnits": "100000000000",
+                "owner": "TYb2sanu4gBP1dfFzSc4Ap5WDSecfxjws1",
+                "recipient": "TYb2sanu4gBP1dfFzSc4Ap5WDSecfxjws1",
+                "demo": true,
+                "pool": "TYeMFa11Pq9YiGU1Er6Xikd7qDRgxr98tD"
+            },
+            "result": "passed"
+        },
+        "propertyCannotMintBeforeFirstYear": {
+            "result": "rejected as expected",
+            "revertData": "08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000001a416e6e75616c206d696e74206c696d6974206578636565646564000000000000"
+        },
+        "propertyCannotRelinkPool": {
+            "result": "rejected as expected",
+            "revertData": "08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000010506f6f6c20616c72656164792073657400000000000000000000000000000000"
+        }
+    },
+    "totalFeeSun": 603736400,
+    "coreDeploymentFeeSun": 476584300,
+    "propertyDeploymentFeeSun": 124000500,
+    "propertyTransferFeeSun": 3151600,
+    "walletBalanceSun": 396263600,
+    "status": "passed"
+}

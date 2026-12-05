@@ -1,0 +1,59 @@
+{
+    "config": {
+        "contract": "TSTR86GV9aKUyTw5GSNQoZYqeYkRfdUcd1",
+        "sender": "TYb2sanu4gBP1dfFzSc4Ap5WDSecfxjws1",
+        "recipient": "TXyANctgR92QW4RAGpHSYkPJ39GPcyo63U",
+        "amountUnits": "21000000000000"
+    },
+    "chainId": 3448148188,
+    "transactions": {
+        "Property.transfer": {
+            "txId": "7e2fcbd59a81da4a968bf3785889e090db1b59e93aafd1472305b00e564bcb7f",
+            "status": "confirmed",
+            "feeLimitSun": 750000000,
+            "receipt": {
+                "id": "7e2fcbd59a81da4a968bf3785889e090db1b59e93aafd1472305b00e564bcb7f",
+                "fee": 3149400,
+                "blockNumber": 71681386,
+                "blockTimeStamp": 1791574215000,
+                "contractResult": [
+                    "0000000000000000000000000000000000000000000000000000000000000001"
+                ],
+                "contract_address": "41b4d7c71cbdfe11916f9fc56d55b7b03ddb18c734",
+                "receipt": {
+                    "energy_fee": 2803400,
+                    "energy_usage_total": 28034,
+                    "net_fee": 346000,
+                    "result": "SUCCESS"
+                },
+                "log": [
+                    {
+                        "address": "b4d7c71cbdfe11916f9fc56d55b7b03ddb18c734",
+                        "topics": [
+                            "ddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+                            "000000000000000000000000f8194964f31948ca69843057ae08107e146f30f0",
+                            "000000000000000000000000f15092c257ea7ac2398059b905ad8af08f2e0111"
+                        ],
+                        "data": "00000000000000000000000000000000000000000000000000001319718a5000"
+                    }
+                ]
+            },
+            "result": "SUCCESS",
+            "contractAddress": "TSTR86GV9aKUyTw5GSNQoZYqeYkRfdUcd1"
+        }
+    },
+    "createdAt": "2026-10-09T19:30:10.519Z",
+    "before": {
+        "sender": "21000000000000",
+        "recipient": "0"
+    },
+    "after": {
+        "sender": "0",
+        "recipient": "21000000000000",
+        "owner": "TYb2sanu4gBP1dfFzSc4Ap5WDSecfxjws1",
+        "valueUnits": "300000000000"
+    },
+    "status": "verified",
+    "verifiedAt": "2026-10-09T19:31:11.507Z",
+    "totalFeeSun": 3149400
+}

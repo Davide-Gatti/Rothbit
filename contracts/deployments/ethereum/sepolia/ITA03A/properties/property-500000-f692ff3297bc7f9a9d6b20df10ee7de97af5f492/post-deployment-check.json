@@ -1,0 +1,21 @@
+{
+    "checkedAt": "2026-10-12T15:25:51.583Z",
+    "chainId": 11155111,
+    "property": "0x9C2A46E7eD767C7bb6f7A5fF59a1F044B9f4210f",
+    "block": 11899772,
+    "recipient": "0xF692ff3297BC7f9a9D6b20Df10EE7dE97af5F492",
+    "balanceUnits": "20000000000000",
+    "supplyUnits": "20000000000000",
+    "valueUnits": "500000000000",
+    "owner": "0x18A3652c82F602bB8073AD34aEf298Ffe8E57a3E",
+    "pool": "0xb0a5F23C7C748A973203578bF56543751279dd15",
+    "annualLimitUnits": "20000000000",
+    "maxSupplyUnits": "21000000000000",
+    "remainingMintAllowance": "0",
+    "runtimeBytecode": true,
+    "mintReceipt": true,
+    "successfulTransactions": 3,
+    "totalTransactionFeesWei": "10200710520640",
+    "finalizedBlock": 11899700,
+    "finalized": false
+}

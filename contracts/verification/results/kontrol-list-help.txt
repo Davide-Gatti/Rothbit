@@ -1,0 +1,28 @@
+usage: kontrol list [-h] [--verbose] [--debug] [-I INCLUDES]
+                    [--main-module MAIN_MODULE]
+                    [--syntax-module SYNTAX_MODULE]
+                    [--md-selector MD_SELECTOR] [--depth DEPTH]
+                    [--foundry-project-root FOUNDRY_ROOT] [--enum-constraints]
+                    [--config-file CONFIG_FILE]
+                    [--config-profile CONFIG_PROFILE]
+
+options:
+  -h, --help            show this help message and exit
+  --verbose, -v         Verbose output.
+  --debug               Debug output.
+  -I INCLUDES           Directories to lookup K definitions in.
+  --main-module MAIN_MODULE
+                        Name of the main module.
+  --syntax-module SYNTAX_MODULE
+                        Name of the syntax module.
+  --md-selector MD_SELECTOR
+                        Code selector expression to use when reading markdown.
+  --depth DEPTH         Maximum depth to execute to.
+  --foundry-project-root FOUNDRY_ROOT
+                        Path to Foundry project root directory.
+  --enum-constraints    Add constraints for enum function arguments and
+                        storage slots.
+  --config-file CONFIG_FILE
+                        Path to Pyk config file.
+  --config-profile CONFIG_PROFILE
+                        Config profile to be used.

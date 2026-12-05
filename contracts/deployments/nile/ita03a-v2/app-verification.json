@@ -1,0 +1,21 @@
+{
+    "checkedAt": "2026-10-09T19:34:44.233Z",
+    "status": "passed",
+    "pool": "TKj5aPwVmPFLpVp2c3kKvmWwjorDqgSGtf",
+    "walletAddress": "TXyANctgR92QW4RAGpHSYkPJ39GPcyo63U",
+    "snapshots": [
+        {
+            "address": "TSTR86GV9aKUyTw5GSNQoZYqeYkRfdUcd1",
+            "tag": "ITA03A",
+            "balance": "21000000000000",
+            "supply": "21000000000000",
+            "value": "300000000000",
+            "decimals": 6,
+            "block": 71681455
+        }
+    ],
+    "valueUsd": {
+        "numerator": "300000",
+        "denominator": "1"
+    }
+}

@@ -1,0 +1,14 @@
+🏃 Running Kontrol proofs 🏃 
+ Add `--verbose` to `kontrol prove` for more details!
+Selected functions: test%formal%TAGFormal.test_linkOnce()
+                    test%formal%TAGFormal.test_linkUnauthorized(address)
+Running setup functions in parallel: test%formal%TAGFormal.setUp()
+test%formal%TAGFor… PASSED: 21 nodes: 0 pending|1 passed|0 failing|0 vacuous|0 …
+Running test functions in parallel: test%formal%TAGFormal.test_linkOnce()
+                                    test%formal%TAGFormal.test_linkUnauthorized(
+address)
+⠹ 0:01… Multi-proof Mode (2 workers) Finished 2/2 completed. 2 passed. 0 failed.
+✨ PROOF PASSED ✨ test%formal%TAGFormal.test_linkOnce():0
+⏳ Time: 38s ⏳
+✨ PROOF PASSED ✨ test%formal%TAGFormal.test_linkUnauthorized(address):0
+⏳ Time: 1m 35s ⏳

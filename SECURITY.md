@@ -1,227 +1,248 @@
-# Sicurezza e persistenza del wallet Android
+# Sicurezza del wallet Rothbit
 
-Rothbit usa il percorso React Native raccomandato da WDK:
-`WdkAppProvider`, bundle BareKit e hook ufficiali. Non esiste più un secondo
-manager wallet inizializzato direttamente dall'app.
+Il runtime attivo usa Bitcoin e Ethereum L1 ERC-4337 WDK beta.20 con Pimlico.
+Seed, derivazione e firma restano sotto il controllo dell’utente nel dispositivo.
+La verifica locale non costituisce un audit né una certificazione del deployment.
+Vedere [migrazione e limiti verificati](docs/ETHEREUM-MIGRATION.md).
 
-## Architettura
+## Runtime e firma
 
-```text
-Interfaccia React Native
-    -> RothbitWdkProvider
-    -> WdkAppProvider
-    -> HRPC
-    -> worklet BareKit isolato
-    -> @utexo/wdk-rgb-lightning
-    -> nodo RGB/Lightning e dataDir privato
-```
+Rothbit usa `WdkAppProvider`, bundle BareKit e hook ufficiali.
+Il provider ospita un solo worklet isolato che registra Bitcoin e Ethereum ERC-4337.
+Il thread React Native invoca le operazioni tramite proxy HRPC; la derivazione
+delle chiavi e la firma avvengono nei moduli WDK sul dispositivo. Il backend
+dei servizi non riceve seed o chiavi private.
 
-`RothbitWdkProvider` configura soltanto la rete RGB Lightning e il `dataDir`.
-Creazione, importazione, lock, unlock, storage del seed e lifecycle sono gestiti
-da `@tetherto/wdk-react-native-core`.
+`runtime/useRothbitWallet.ts` espone creazione, importazione, lock/unlock e
+operazioni separate per le due reti. `walletOperations.ts` valida gli input e
+converte gli interi restituiti come stringhe da HRPC in bigint. Errori dei
+provider e risposte incomplete vengono propagati: non diventano saldi zero
+o transazioni riuscite.
 
-L'integrazione runtime del wallet si trova in due file:
+La piccola estensione Bitcoin nel modulo locale usa il client ufficiale
+IBtcClient del manager WDK per leggere gli UTXO. Non implementa derivazione,
+selezione degli input o firma. Il lifecycle WDK chiude i client di rete.
 
-- `runtime/RothbitWdkProvider.tsx`: configura e ospita WDK;
-- `runtime/useRothbitWallet.ts`: espone le operazioni usate dalla UI.
+## Configurazione Ethereum
 
-La UI si trova nella cartella `frontend`:
+Il proxy autenticato conserva la chiave Pimlico sul server, usa upstream fisso per
+chain ID 1 o 11155111 e percorsi separati bundler/paymaster. Prima della readiness
+verifica chain ID RPC, EntryPoint v0.7, codice dei contratti, decimali USDT, catalogo
+e corrispondenza del paymaster nelle quote Pimlico. Mainnet fissa il contratto
+USDT ufficiale; Sepolia richiede un token di test esplicito. Nessun fallback verso
+ETH o sponsorizzazione. Metodi, dimensione, richieste concorrenti e timeout sono
+limitati; gli errori upstream non vengono riflessi con possibili credenziali.
+Le chiavi server non sono variabili Expo. Il token condiviso è solo per sviluppo;
+le sessioni utente di produzione devono essere gestite dal servizio autenticato.
+Un cambio configurazione termina il worklet e richiede un nuovo sblocco.
 
-- `frontend/App.tsx`: monta una sola istanza di `RothbitWdkProvider`;
-- `frontend/RothbitWalletScreen.tsx`: esegue le singole operazioni del wallet.
+## Seed e storage
 
-L'interfaccia deve usare `useRothbitWallet()`. L'hook delega a
-`useWalletManager()` la creazione, l'importazione e il lock/unlock del seed, e
-delega a `useRgbLightningAccount().extension()` l'unlock del nodo, gli address,
-i saldi, le invoice e i pagamenti RGB Lightning.
+Creazione e importazione usano gli hook WDK e
+`@tetherto/wdk-react-native-secure-storage`. La creazione genera una mnemonica
+BIP-39 di 24 parole e la restituisce al chiamante per il backup e la conferma.
+Non registrare le parole in log, analytics o persistenza applicativa.
 
-Il wallet viene aperto in due fasi:
+Il provider inietta una policy Android in `@tetherto/wdk-react-native-secure-storage`.
+La cifratura di seed ed entropia resta AES-256-GCM nel runtime ufficiale WDK.
+La chiave casuale WDK viene avvolta con AES-256-GCM da una chiave non esportabile
+Android Keystore distinta per wallet. La recovery crea un nuovo wallet con una
+nuova chiave Keystore senza eliminare i record precedenti invalidati. Il modulo nativo preferisce StrongBox, usa TEE quando StrongBox
+non è disponibile e legge `KeyInfo` della chiave realmente generata. La policy
+vincola crittograficamente l'accesso a biometria forte o credenziale del dispositivo,
+con una finestra Keystore di 30 secondi dopo l'autenticazione. Su Android 10 il
+prompt usa direttamente la credenziale del dispositivo; da Android 11 accetta
+biometria forte o PIN/password. I trasferimenti durante la sessione non richiedono
+altre conferme di autenticazione.
 
-1. `unlockWallet()` apre lo storage WDK e inizializza il worklet;
-2. `unlockNode()` collega il nodo a bitcoind, indexer e proxy RGB.
+La modalità ridotta comprende chiavi software, autenticazione non imposta
+dall’hardware o dispositivi senza credenziale.
+Prima dell'uso serve la scelta esplicita «Accetto e continuo»; l'avviso non viene
+mostrato nella home. La conferma è ripetuta dopo un riavvio e
+quando cambia il livello rilevato. Errori di lettura, chiavi mancanti/invalidate,
+corruzione o annullamento non provocano downgrade automatici. Una chiave protetta
+che perde la credenziale richiede recupero, anziché rigenerazione silenziosa.
 
-Le altre operazioni applicative disponibili sono `createNewWallet()`,
-`restoreWalletFromSeed()`, `showAddress()`, `showBitcoinBalance()`,
-`showBalance()`, `createRgbReceiveInvoice()` e `rgbTx()`. L'hook espone anche
-`rgbLightning` per eventuali metodi UTEXO non ancora adattati da Rothbit.
+`RothbitWdkProvider` gestisce una sola sessione e richieste di sblocco condivise.
+L'inizializzazione automatica WDK resta disabilitata. Il coordinatore UI avvia
+un solo sblocco autenticato all'apertura e al rientro nell'app quando la sessione
+è scaduta, usando le stesse API protette dello sblocco manuale. Se la sessione
+è ancora valida non ripete l'autenticazione. Usa il wallet attivo se presente
+nell'inventario, oppure l'unico wallet salvato; con più wallet e nessuno attivo
+richiede una scelta esplicita. Dopo il successo entra direttamente nella home,
+anche per lo sblocco manuale di un wallet salvato. Annullamento o errore fermano
+i tentativi automatici per la durata del coordinatore: serve un nuovo gesto
+dell'utente, oppure un nuovo avvio dell'app. Un blocco manuale in primo piano
+non avvia automaticamente lo sblocco. La sessione dura 30 secondi in background, misurati
+con `SystemClock.elapsedRealtime()`, e viene controllata prima delle operazioni
+e prima del resume BareKit. Il timer Android revoca l'accesso nativo; una patch
+BareKit termina anche il worklet dopo 30 secondi di sospensione mediante un timer
+C++, senza dipendere dai timer JavaScript. Al ritorno da deep sleep la verifica
+nativa blocca il resume anche se il thread del timer era sospeso.
 
-`frontend/App.tsx` monta il provider una sola volta attorno all'interfaccia.
-Le chiamate reali partono soltanto quando l'utente preme il relativo pulsante:
-prima `unlockWallet()` e poi `unlockNode()`.
+`lockWallet()` è asincrona: invalida subito l'autorizzazione e attende la
+terminazione. Esegue dispose WDK quando il worklet è attivo (attesa limitata a
+150 ms) e termina sempre il runtime; se sospeso lo termina direttamente.
+Le risposte della vecchia generazione e i proxy conservati dal chiamante sono
+rifiutati. Il buffer seed posseduto dal runtime e i buffer temporanei della
+migrazione vengono azzerati nei percorsi gestiti. I dati pubblici e i campi della
+UI rimangono disponibili. Le parole di recupero vengono rimosse dalla UI a ogni
+uscita dal primo piano, anche durante il prompt; il prompt non annulla il
+salvataggio già autorizzato. FLAG_SECURE protegge screenshot, registrazione e
+anteprima recenti nell'intera app Android, incluse le Modal React Native.
+Autofill, correzione e suggerimenti sulle parole restano disattivati.
 
-La schermata mantiene mnemonica importata, mnemonica appena generata e password
-RPC solamente nello stato volatile React. Le rimuove quando l'app lascia il
-foreground; inoltre richiede una conferma Android prima di inviare un pagamento.
+Il namespace nativo `rothbit.custody.v2` conserva ciphertext e chiave avvolta,
+con record `staged`/`active` scritti atomicamente. Un marcatore di commit
+separato rileva record mancanti o stati alterati dopo l’attivazione; la chiave
+avvolta autentica anche identificatore e i due ciphertext tramite AAD. Al primo sblocco lo storage
+legacy viene ricifrato nel worklet con una nuova chiave: vengono riletti i dati
+e verificati seed ed entropia byte per byte prima del commit. Identificatore,
+seed, configurazione della derivazione e indirizzi sono conservati. La copia
+legacy viene rimossa solo dopo il commit; la cancellazione interrotta è
+riprendibile. Un record active non legge mai il legacy come fallback. Un nuovo
+wallet staged può essere recuperato dopo un crash prima dell'attivazione.
+Il rollback automatico WDK non può eliminare l'unica copia staged o active.
 
-## Seed e storage sicuro WDK
+Le patch sono versionate in `patches/custody-v2.json` e applicate da
+`scripts/apply-custody-patches.mjs` durante postinstall e bundle. Versioni o hash
+inattesi fermano l'installazione; applicarle una seconda volta è idempotente.
+Sorgenti, distribuzione e tipi sono inclusi, senza aggiornare Core beta.14.
+`plugins/withWalletCustody.cjs` mantiene backup disabilitato ed esclusioni
+esplicite sia per cloud backup sia per device transfer anche dopo prebuild.
+Nessun backup remoto viene aggiunto.
 
-`WdkAppProvider` crea lo storage ufficiale
-`@tetherto/wdk-react-native-secure-storage`. Durante creazione o importazione,
-il worklet WDK produce:
+Le stringhe JavaScript, incluse mnemonica e chiave WDK durante una sessione,
+non permettono cancellazione garantita dalla RAM. Eliminare i riferimenti e
+terminare il worklet riduce l'esposizione ma non certifica la cancellazione
+di ogni copia nell'heap, negli IPC o nei crash dump. La modalità ridotta e i
+30 secondi di tolleranza conservano rischi accettati. Durante una sessione
+WDK deve poter derivare e usare le chiavi private degli account sul dispositivo.
 
-- un seed cifrato;
-- un'entropia cifrata, usata per ricavare la mnemonica;
-- la chiave di cifratura necessaria ad aprire questi dati.
+## Transazioni Ethereum
 
-Lo storage WDK salva questi valori localmente tramite `react-native-keychain`,
-che su Android usa le protezioni del sistema e Android Keystore. I nomi
-`service` usati da Keychain sono identificatori locali delle credenziali, non
-server o endpoint Internet.
+Il preventivo WDK e il limite massimo USDT sono visibili prima della firma.
+L’app non aggiunge margini e verifica importo, saldo dell’asset e saldo USDT.
+La riserva persistente del nonce accomuna invii, chiamate e vendite dello smart
+account; i timeout restano incerti anche dopo riavvio. Le quote locali vengono
+vincolate a destinatario, importo e sessione, con scadenza di un minuto.
+I due hash sono conservati separatamente. Solo una UserOperation con successo
+esplicito e finalità confermata completa l’invio. actualGasCost è ETH: non viene
+usato per dichiarare il costo USDT. Una riserva senza hash dopo un timeout
+richiede verifica esterna dell’esito, senza un reset automatico che duplicasse l’invio.
+Le cache Ethereum non riutilizzano dati o journal TRON.
 
-Nella versione installata `1.0.0-beta.14`, il normale percorso WDK salva e
-legge la chiave di cifratura con `requireBiometrics: false`. Di conseguenza
-l'app non deve dichiarare che ogni creazione, avvio o unlock mostri
-necessariamente una richiesta biometrica. Rimangono la cifratura Keychain e le
-protezioni del dispositivo, ma l'effettiva autenticazione deve essere provata
-sui dispositivi Android supportati prima di presentarla come garanzia.
+## Verifiche
 
-Il seed in chiaro esiste temporaneamente nella memoria del worklet quando WDK
-deve derivare chiavi o inizializzare il wallet. Non deve essere copiato in log,
-analytics, crash report, screenshot o appunti.
+I test automatici coprono sblocco riuscito/annullato, concorrenza, risultati
+tardivi, rientro prima/dopo 30 secondi e controllo senza timer JavaScript.
+Il coordinatore UI è verificato per ingresso automatico, attesa del primo piano
+e caricamento, rientro con sessione valida/scaduta, annullamento senza ripetizioni,
+riprova manuale, scelta tra più wallet e completamento tardivo in background.
+Coprono interruzioni in ogni fase della migrazione, ripresa, corruzione senza
+fallback, recupero del nuovo staged e protezione dal rollback. Le primitive
+AES-GCM effettive del runtime vengono eseguite con il backend crypto Node nei
+test: seed ed entropia restano invariati e payload modificati vengono rifiutati.
+I test MoonPay includono il journal che impedisce di ripetere un deposito
+pending anche quando l'esito non è disponibile dopo il rientro. Il journal
+contiene solo identificativi ed esiti pubblici, nessun segreto del wallet.
 
-La UI deve mostrare e far confermare la mnemonica prima di accettare fondi.
-`useWalletManager().restoreWallet(mnemonic, walletId)` è il percorso ufficiale
-per l'importazione; non deve essere affiancato da un secondo seed storage.
+Risultati locali del 5 ottobre 2026: typecheck applicativo e Core superati;
+199 test applicativi superati; bundle WDK rigenerato; build Android debug
+arm64-v8a/x86_64 riuscita. Le patch sono state applicate due volte agli archivi
+npm ufficiali originali; divergenze di file e versioni sono rifiutate dai test. Non sono state
+eseguite prove su telefoni fisici: StrongBox/TEE effettivi, PIN soltanto,
+modalità ridotta, rimozione della credenziale, riavvio, screenshot e transazioni
+Bitcoin/TRON/MoonPay richiedono ancora verifica sul dispositivo.
+La build di produzione e una revisione indipendente restano necessarie prima
+di utilizzare fondi reali importanti. Nessuna certificazione o audit è implicito.
 
-## Stato RGB Lightning nel dataDir
+La modifica all'ingresso automatico è stata verificata con `npm run check`:
+typecheck applicativo e 207 test superati. I test dei server locali richiedono
+l'ascolto su localhost fuori dalla sandbox. La build Android debug è stata
+ricompilata e aggiornata sull'emulatore: l'avvio carica la home senza il crash
+`CalledFromWrongThreadException`. Gli eventi Expo riprodotti durante l'avvio
+applicano `FLAG_SECURE` sul thread principale. Lo sblocco automatico aspetta
+`Modal.onShow` prima di avviare i dialoghi, così la Modal non copre l'avviso
+di protezione ridotta. I test coprono anche onShow duplicati e uscita dal primo
+piano prima della visualizzazione. Il flusso PIN/biometria su un dispositivo
+fisico resta da verificare.
 
-La directory configurata è:
+## Fonti dell’implementazione attuale e legacy
 
-```text
-RNFS.DocumentDirectoryPath/rgb-lightning
-```
+- [Specifiche del servizio Gasfree](https://docs.gasfree.io/)
+- [Configurazione Gasfree TRON](https://docs.wdk.tether.io/sdk/wallet-modules/wallet-tron-gasfree/configuration/)
+- [API Gasfree TRON](https://docs.wdk.tether.io/sdk/wallet-modules/wallet-tron-gasfree/api-reference/)
+- [Limiti Gasfree TRON](https://docs.wdk.tether.io/sdk/wallet-modules/wallet-tron-gasfree/guides/send-transactions/)
+- [Configurazione Bitcoin](https://docs.wdk.tether.io/sdk/wallet-modules/wallet-btc/configuration/)
+- [API Bitcoin](https://docs.wdk.tether.io/sdk/wallet-modules/wallet-btc/api-reference/)
 
-Si trova nello storage interno privato dell'app Android. Le normali altre app
-non possono accedervi e non sono richiesti permessi per lo storage condiviso.
+- [Storage WDK: configurazione](https://docs.wdk.tether.io/tools/react-native-secure-storage/configuration/)
+- [Android Keystore](https://developer.android.com/privacy-and-security/keystore)
+- [Autenticazione Android](https://developer.android.com/identity/sign-in/biometric-auth)
 
-Il modulo `@utexo/wdk-rgb-lightning` gestisce direttamente SQLite, stato LDK e
-dati RGB presenti nella directory. Rothbit non modifica, cifra, copia o
-ricostruisce manualmente questi file.
+## Archivio delle procedure TRON precedenti
 
-Lo stato locale persiste normalmente durante:
+Le procedure seguenti non sono usate dal runtime attivo. I risultati storici
+restano riferiti alla rete e al codice originariamente verificati.
 
-- chiusura e riapertura dell'app;
-- riavvio del dispositivo;
-- aggiornamenti dell'app che conservano i dati applicativi.
+## Configurazione dei servizi legacy TRON/GasFree
 
-Il `dataDir` viene perso in caso di:
+La configurazione di sviluppo usa Bitcoin testnet e TRON Nile; mainnet deve
+essere selezionata esplicitamente. Endpoint, client Bitcoin e indirizzo del
+service provider Gasfree sono configurabili. L'indirizzo del servizio viene
+recuperato dalla sua configurazione reale con una richiesta pubblica di
+lettura. Un solo provider valido viene selezionato automaticamente; quando
+sono presenti più indirizzi, è necessaria una scelta esplicita. Non viene
+usato l'indirizzo del contratto di verifica come fallback.
 
-- disinstallazione;
-- cancellazione dei dati dell'app;
-- perdita o guasto irreparabile del dispositivo;
-- corruzione dello storage.
+Le credenziali HMAC Gasfree sono rifiutate dalla configurazione mobile.
+`backend/gasfreeProxy.mjs` le riceve dal processo server e autentica le
+richieste tramite HMAC SHA256 Base64 di metodo + prefisso della rete + percorso
+API + timestamp in secondi. Le destinazioni upstream sono fisse per rete;
+redirect, query arbitrarie e percorsi non previsti vengono rifiutati.
+Il body del trasferimento accetta soltanto i campi previsti, inclusa la firma,
+con un limite di 16 KiB. Seed e chiavi private non sono campi accettati.
+La validità crittografica della firma viene controllata dal servizio Gasfree;
+il proxy non firma né autorizza autonomamente il trasferimento.
 
-Rothbit conserva una sola copia del `dataDir`. Non configura VSS, un server di
-salvataggio, sincronizzazione dello stato o un'esportazione locale.
+Il proxy richiede un token Bearer, confrontato a tempo costante, limita le
+richieste e i tempi di attesa e non stampa credenziali o body. Il file locale
+`.env.gasfree` viene creato con permessi 0600 ed escluso da Git. Il token mobile
+non viene inoltrato a Gasfree. Il runtime richiede HTTPS per i proxy remoti;
+HTTP è ammesso solo per gli indirizzi locali di sviluppo.
+Il server ascolta su localhost per default. Il token condiviso generato dal
+setup serve per le prove locali: un deployment pubblico richiede sessioni
+utente, revoca e limiti per utente forniti dal sistema di autenticazione.
+Non distribuire il token condiviso in una build pubblica.
 
-## Mnemonica e recupero
+Durante il recupero della configurazione l'inizializzazione automatica degli
+account resta disabilitata. Accesso negato, timeout, elenco vuoto o non valido
+producono un errore esplicito, senza inizializzare un provider inventato.
+Un cambio di rete annulla la richiesta precedente, evitando di usare una
+risposta della vecchia rete.
+Le schermate usano le API applicative con i controlli di sessione del provider.
 
-La mnemonica permette a WDK di recuperare seed, chiavi e identità
-crittografica. Non ricostruisce il precedente `dataDir`, lo stato aggiornato dei
-canali Lightning o lo stato RGB con validazione client-side.
 
-Su una nuova installazione, importare le parole non equivale quindi a
-ripristinare completamente il wallet RGB Lightning. L'interfaccia deve
-avvertire che perdita del telefono, cancellazione dati o disinstallazione
-possono rendere irrecuperabile lo stato e mettere a rischio i fondi anche se la
-mnemonica è disponibile.
+## Transazioni dell’implementazione attuale
 
-## Identità della development build
+Bitcoin gestisce BTC on-chain e restituisce commissioni in satoshi. WDK
+costruisce, firma e trasmette la transazione; il limite di commissione è
+configurabile sul modulo.
 
-La development build Android usa l'application ID:
+Gasfree TRON espone l'indirizzo del conto Gasfree per la ricezione di TRC20,
+distinto dall'indirizzo del firmatario. Le commissioni sono pagate nel token
+trasferito e possono includere l'attivazione del conto: Gasfree non significa
+commissioni nulle. Il limite viene passato al singolo trasferimento.
 
-```text
-com.rothbit.wallet.dev
-```
+Il risultato iniziale Gasfree contiene un transfer ID. La consultazione WDK
+risolve quel riferimento verso la transazione TRON; la ricevuta nativa viene
+esposta come dato opaco. L'invio non equivale a una conferma: consultare
+`getTransaction` o `waitForTransaction` e controllare anche `success`.
 
-Android assegna a questo pacchetto storage, credenziali Keychain e directory
-documenti separati da quelli di qualsiasi futura build di produzione con un
-application ID differente. Installare la build `.dev` non rende quindi
-disponibile un wallet Rothbit di produzione già presente e non ne migra seed,
-`dataDir`, node ID o address.
-
-La build `.dev` include `expo-dev-client` e strumenti di sviluppo. Non deve
-contenere fondi reali. Una futura build di produzione richiederà un audit
-separato di application ID, firma, persistenza e compatibilità con eventuale
-stato già installato.
-
-## CNG, backup Android e trasferimento dati
-
-Il progetto usa Continuous Native Generation: `android/` è output generato e
-non è sorgente autorevole. `app.json` imposta:
-
-```json
-{
-  "android": {
-    "package": "com.rothbit.wallet.dev",
-    "allowBackup": false
-  },
-  "updates": {
-    "enabled": false
-  }
-}
-```
-
-Expo SDK 57 usa esclusivamente la New Architecture; il vecchio campo
-`newArchEnabled` non viene impostato perché non è più accettato dallo schema.
-La configurazione generata deve comunque mantenere `newArchEnabled=true` nelle
-proprietà native prodotte da Expo.
-
-`npm run android:generate` rigenera il progetto nativo con
-`expo prebuild --clean`. Il manifest generato deve continuare a contenere
-`android:allowBackup="false"`. Questo disabilita il cloud backup Android
-dell'app. Le credenziali cifrate e il `dataDir` non devono essere considerati
-un meccanismo di recupero remoto.
-
-Il pacchetto secure-storage di WDK distingue valori device-only da valori
-potenzialmente sincronizzabili, ma la policy dell'app disabilita il backup a
-livello di manifest. Android segnala comunque che su alcuni dispositivi Android
-12 o successivi il produttore può trattare diversamente il trasferimento diretto
-tra dispositivi; questo comportamento deve essere verificato sulle build e sui
-dispositivi distribuiti.
-
-Il permesso `android.permission.INTERNET` rimane necessario per bitcoind,
-indexer, proxy RGB e servizi o peer Lightning. Non viene usato per inviare il
-seed o configurare un backup remoto Rothbit.
-
-EAS Update ed Expo OTA non sono configurati: `updates.enabled` è `false` e
-`expo-updates` non è una dipendenza diretta. Ogni modifica JavaScript distribuita
-agli utenti deve quindi essere inclusa in una nuova build nativa.
-
-## Lifecycle
-
-`clearSensitiveDataOnBackground` è sempre abilitato sul `WdkAppProvider`.
-Rothbit delega quindi alla libreria ufficiale la transizione in background e la
-successiva reinizializzazione della sessione.
-
-La UI azzera inoltre la propria copia temporanea di mnemonica e password RPC e
-considera il nodo nuovamente bloccato quando Android porta l'app in background.
-
-La versione beta installata deve essere verificata sul dispositivo: la sola
-presenza dell'opzione non dimostra che ogni buffer nativo sia stato azzerato o
-che venga sempre richiesta autenticazione al ritorno in foreground.
-
-## Verifiche richieste prima di fondi reali
-
-Prima della produzione servono test Android con importi controllati che coprano:
-
-1. creazione, visualizzazione e conferma della mnemonica tramite gli hook WDK;
-2. importazione, lock, unlock e riavvio dell'app;
-3. comportamento con e senza PIN o biometria configurati sul dispositivo;
-4. persistenza dopo chiusura forzata, riavvio e aggiornamento;
-5. invio e ricezione Bitcoin, Lightning e RGB;
-6. apertura, utilizzo e chiusura dei canali;
-7. cancellazione dati e disinstallazione;
-8. importazione della mnemonica in un'installazione senza il vecchio `dataDir`;
-9. conferma che cloud backup e trasferimento dati non includano dati Rothbit;
-10. verifica che nessuna build configuri opzioni o endpoint di backup remoto.
-
-Per la development build `.dev` bisogna inoltre verificare su un dispositivo
-Android arm64 che un APK aggiornato, installato senza disinstallare quello
-precedente, conservi seed cifrato, `dataDir`, node ID e address. La separazione
-dal pacchetto di produzione va verificata esplicitamente: la build `.dev` non
-deve essere presentata come percorso di recupero di un wallet di produzione.
-
-La suite automatica protegge la configurazione di base, ma non sostituisce i
-test end-to-end su Android richiesti per un wallet RGB Lightning con fondi
-reali.
+I flussi Property presenti recuperano quote dal conto GasFree al conto TRON
+standard e poi firmano il trasferimento con commissioni in TRX, come descritto
+nel [README legacy](README.md#valore-immobiliare-nel-wallet-legacy-nile).
+Questo percorso e i contratti Nile appartengono all’implementazione attuale;
+non soddisfano il requisito Ethereum con commissioni in USDT. MoonPay è
+documentato nella [guida dedicata](backend/MOONPAY.md).

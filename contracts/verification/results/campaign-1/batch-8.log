@@ -1,0 +1,19 @@
+🏃 Running Kontrol proofs 🏃 
+ Add `--verbose` to `kontrol prove` for more details!
+Selected functions: 
+test%formal%PropertyFormal.test_unauthorized(address,uint256)
+                    test%formal%PropertyFormal.test_valuationIndependent(uint256
+)
+Running setup functions in parallel: test%formal%PropertyFormal.setUp()
+test%formal%PropertyFo… PASSED: 12 nodes: 0 pending|1 passed|0 failing|0 vacuou…
+Running test functions in parallel: 
+test%formal%PropertyFormal.test_unauthorized(address,uint256)
+                                    test%formal%PropertyFormal.test_valuationInd
+ependent(uint256)
+⠏ 0:02… Multi-proof Mode (2 workers) Finished 2/2 completed. 2 passed. 0 failed.
+✨ PROOF PASSED ✨ 
+test%formal%PropertyFormal.test_unauthorized(address,uint256):0
+⏳ Time: 2m 8s ⏳
+✨ PROOF PASSED ✨ 
+test%formal%PropertyFormal.test_valuationIndependent(uint256):0
+⏳ Time: 45s ⏳

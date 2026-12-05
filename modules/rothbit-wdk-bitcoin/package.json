@@ -1,0 +1,9 @@
+{
+  "name": "@rothbit/wdk-bitcoin",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.cjs",
+  "dependencies": {
+    "@tetherto/wdk-wallet-btc": "1.0.0-beta.17"
+  }
+}

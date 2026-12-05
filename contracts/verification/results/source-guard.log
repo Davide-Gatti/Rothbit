@@ -1,0 +1,6 @@
+unchanged: exit 0
+Proof source/configuration hashes match the recorded Kontrol build.
+
+changed: exit 1
+Proof inputs changed since build: src/Tokens/Property.sol
+Preserve historical evidence, then run build and all --reinit.

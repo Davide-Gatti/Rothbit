@@ -1,0 +1,80 @@
+% Motore: pdfLaTeX, due passaggi.
+% Pacchetti: fontenc, inputenc, lmodern, babel (italiano), geometry, microtype,
+% enumitem, fancyhdr, xurl, hyperref.
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{babel}
+\babelprovide[main,import]{italian}
+\usepackage[margin=24mm,headheight=16pt]{geometry}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Rothbit — Segnalazione di decesso e richiesta di verifica successoria},pdfsubject={Modello v. 1.0 per atto v. 2.13},pdfauthor={Rothbit — documentazione di progetto}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlength{\emergencystretch}{3em}
+\setlist{leftmargin=*,itemsep=3pt,topsep=3pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Rothbit — Segnalazione di decesso}
+\fancyhead[R]{\small Modello v. 1.0}
+\fancyfoot[L]{\small 27 ottobre 2026 — bozza da completare}
+\fancyfoot[R]{\small\thepage}
+\newcommand{\campo}[1]{\textbf{[DA COMPLETARE: #1]}}
+\newcommand{\articolo}[1]{\par\vspace{5pt}\textbf{#1}\par}
+\begin{document}
+\begin{center}
+{\Large\bfseries SEGNALAZIONE DI DECESSO}\par
+{\large e richiesta di verifica successoria, se pertinente}\par
+Versione 1.0 — 27 ottobre 2026
+\end{center}
+\textbf{Stato: modello operativo in bozza, da completare e verificare.}
+Riferimento: articolo 13 dell'atto di destinazione Rothbit, minuta v. 2.13 del 27 ottobre 2026. Identificare il testo effettivamente applicabile. Questo modello separato non è un documento già sottoscritto né un allegato già unito all'atto. È ammessa comunicazione equivalente con prova di contenuto, invio e ricezione.
+
+\textbf{Destinatario:} \campo{denominazione legale Rothbit e recapito dedicato effettivo dell'allegato C}.\par
+\textbf{Atto e posizione interessati:} \campo{notaio o altro riferimento verificabile dell'atto, data, immobile o codice posizione; indicare i soli dati conosciuti}.
+
+\articolo{Articolo 1 — Segnalante}
+\campo{nome e cognome o denominazione; recapito per ricevere la conferma; eventuale rappresentante e poteri}.\par
+\textbf{Qualità o rapporto dichiarato, se pertinente:} \campo{Proprietario, Gestore, Beneficiario, familiare, possibile successore, professionista incaricato o altro rapporto}. La qualità dichiarata resta da verificare; può segnalare anche chi non rivendica diritti successori.
+
+\articolo{Articolo 2 — Persona e notizia del decesso}
+\campo{nome e cognome del titolare; ulteriori dati identificativi strettamente necessari e disponibili per evitare omonimie}.\par
+\textbf{Data e luogo del decesso, se noti:} \campo{dati o indicazione che devono essere verificati}.\par
+\textbf{Data della conoscenza e fonte della notizia:} \campo{quando e come si è appreso il decesso; distinguere conoscenza diretta, documento e notizia da terzi}.\par
+\textbf{Eventuale incarico di Gestore noto al segnalante:} \campo{incarico e riferimenti conosciuti, oppure non noto}.
+
+\articolo{Articolo 3 — Documentazione disponibile e trasmissione}
+\campo{elenco dei documenti effettivamente trasmessi, emittente, data, estremi e numero di pagine; distinguere certificato o estratto di morte, documento equivalente, altri elementi e documenti non ancora disponibili}. Non indicare come allegato un documento non trasmesso. È possibile segnalare la notizia senza disporre già del fascicolo successorio completo.
+
+\textbf{Comunicazione del segnalante:} trasmetto la notizia e i soli documenti elencati, chiedendo la ricevuta e la verifica prevista dall'atto. Le informazioni non conosciute restano esplicitamente tali.\par
+\campo{luogo, data, sottoscrizione o altra modalità documentabile di provenienza e invio; eventuale prova dei poteri del rappresentante}.
+
+\clearpage
+\articolo{Articolo 4 — Eventuale richiesta di verifica del subentro}
+Compilare soltanto se si chiede anche il riconoscimento di diritti o poteri successori. La sola segnalazione non richiede di dichiararsi erede o di accettare l'eredità. Questo modello non sostituisce gli atti e le forme di legge; gli effetti di eventuali atti ulteriori seguono la loro natura effettiva.
+
+\textbf{Richiedente e qualità invocata:} \campo{dati e recapiti; erede, legatario, esecutore, rappresentante dell'eredità o altra qualità e relativo titolo}.\par
+\textbf{Richiesta concreta:} \campo{verifica e annotazione del subentro, verifica della rappresentanza o altra operazione specifica; non presumere divisione o poteri di riscossione}.
+
+\textbf{Documenti pertinenti effettivamente disponibili:}
+\begin{enumerate}
+\item \campo{titolo successorio e documentazione della qualità invocata; eventuale testamento e pubblicazione quando necessaria}.
+\item \campo{accettazione ove richiesta, rinunce o altri fatti rilevanti; non richiedere al legatario accettazione dell'eredità se non prevista}.
+\item \campo{altri aventi diritto e rapporti interni conosciuti; titoli di divisione se esistenti; eventuali contestazioni note}.
+\item \campo{nomina del rappresentante e poteri, eventuali autorizzazioni per soggetti protetti; distinguere voto, riscossione e disposizione}.
+\end{enumerate}
+Elencare gli allegati effettivi e quelli mancanti. Il certificato di morte non identifica da solo gli aventi diritto; la dichiarazione fiscale di successione non è prova conclusiva delle attribuzioni. Non occorre attestare l'inesistenza di altri eredi in assenza di elementi sufficienti. Non inviare seed, chiavi private o credenziali.
+
+\articolo{Articolo 5 — Recapiti, dati e sottoscrizione della richiesta}
+\campo{recapito verificabile per richieste integrative ed esito; eventuali limiti dei poteri del richiedente; data e sottoscrizione documentabile}.\par
+\textbf{Informativa:} \campo{identità e contatti del titolare del trattamento, riferimento all'informativa effettiva, finalità, basi giuridiche, destinatari, conservazione e diritti applicabili}. L'informativa deve essere disponibile nel canale operativo. L'accesso ai dati segue i propri presupposti di legge ed è distinto dal subentro; la segnalazione non attribuisce accesso indiscriminato ai dati altrui.
+
+\articolo{Articolo 6 — Riservato alla lavorazione documentale}
+\campo{progressivo; data e ora di ricezione; responsabile della verifica; ricevuta inviata; notizia da verificare o decesso documentalmente riscontrato; data di conoscenza e data effettiva del decesso}.\par
+\campo{documenti riscontrati e integrazioni motivate; data di completezza; misure limitate e riesami; aggiornamenti; titoli, poteri, esito e registrazione; eventuale cessazione del Gestore e continuità; eventuale diffida e referente subentrante}. Compilare solo sulla base di evidenze, senza attestazioni presunte. Le indicazioni istruttorie non creano un terzo stato delle partecipazioni.
+\end{document}

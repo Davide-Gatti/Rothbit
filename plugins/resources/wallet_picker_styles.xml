@@ -1,0 +1,24 @@
+<resources>
+    <style name="RothbitPickerDialogTheme" parent="Theme.AppCompat.Light.Dialog.Alert">
+        <item name="android:textColorPrimary">@android:color/white</item>
+        <item name="android:textColorSecondary">@color/rothbit_picker_blue_defi_text_secondary</item>
+        <item name="android:windowBackground">@drawable/rothbit_picker_blue_defi</item>
+        <item name="android:datePickerStyle">@style/RothbitDatePickerStyle</item>
+        <item name="android:colorControlActivated">@color/rothbit_picker_blue</item>
+        <item name="android:colorAccent">@color/rothbit_picker_blue</item>
+        <item name="android:timePickerStyle">@style/RothbitTimePickerStyle</item>
+        <item name="colorAccent">@color/rothbit_picker_blue</item>
+        <item name="colorControlActivated">@color/rothbit_picker_blue</item>
+    </style>
+    <style name="RothbitDatePickerStyle" parent="@android:style/Widget.Material.DatePicker">
+        <item name="android:background">@android:color/transparent</item>
+        <item name="android:headerBackground">@android:color/transparent</item>
+    </style>
+    <style name="RothbitTimePickerStyle" parent="@android:style/Widget.Material.TimePicker">
+        <item name="android:background">@drawable/rothbit_picker_blue_defi</item>
+        <item name="android:headerBackground">@drawable/rothbit_picker_blue_defi</item>
+        <item name="android:numbersTextColor">@android:color/white</item>
+        <item name="android:numbersBackgroundColor">@color/rothbit_picker_blue_defi_surface</item>
+        <item name="android:numbersSelectorColor">@color/rothbit_picker_blue</item>
+    </style>
+</resources>

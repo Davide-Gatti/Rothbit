@@ -1,0 +1,37 @@
+🏃 Running Kontrol proofs 🏃 
+ Add `--verbose` to `kontrol prove` for more details!
+Selected functions: test%formal%PoolFormal.test_feeBeforeLiquidity()
+                    test%formal%PoolFormal.test_initialLiquidity(uint256,uint256
+)
+Running setup functions in parallel: test%formal%PoolFormal.setUp()
+test%formal%PoolFor… PASSED: 44 nodes: 0 pending|1 passed|0 failing|0 vacuous|0…
+Running test functions in parallel: 
+test%formal%PoolFormal.test_feeBeforeLiquidity()
+                                    test%formal%PoolFormal.test_initialLiquidity
+(uint256,uint256)
+WARNING 2026-09-20 07:15:47,015 pyk.kcfg.kcfg - Extending KCFG with: vacuous node: 50
+WARNING 2026-09-20 07:15:56,818 pyk.kcfg.kcfg - Extending KCFG with: vacuous node: 54
+WARNING 2026-09-20 07:16:10,225 pyk.kcfg.kcfg - Extending KCFG with: vacuous node: 58
+WARNING 2026-09-20 07:16:20,744 pyk.kcfg.kcfg - Extending KCFG with: vacuous node: 63
+Process ForkPoolWorker-1:
+⠧ 0:17:… Multi-proof Mode (2 workers) Running 1/2 completed. 1 passed. 0 failed.
+Traceback (most recent call last):
+  File "/nix/store/rk3pnqim17jy6s4rgfgq0gpa44n4gfj0-kontrol-1.0.0/bin/kontrol", line 10, in <module>
+    sys.exit(main())
+  File "/nix/store/4l084li5y3yhw365rf6i1m9cyaa845zl-kontrol-pyk-env/lib/python3.10/site-packages/kontrol/__main__.py", line 131, in main
+    execute(options)
+  File "/nix/store/4l084li5y3yhw365rf6i1m9cyaa845zl-kontrol-pyk-env/lib/python3.10/site-packages/kontrol/__main__.py", line 204, in exec_prove
+    results = foundry_prove(
+  File "/nix/store/4l084li5y3yhw365rf6i1m9cyaa845zl-kontrol-pyk-env/lib/python3.10/site-packages/kontrol/prove.py", line 188, in foundry_prove
+    test_results = _run_prover(test_suite, include_summaries=True)
+  File "/nix/store/4l084li5y3yhw365rf6i1m9cyaa845zl-kontrol-pyk-env/lib/python3.10/site-packages/kontrol/prove.py", line 135, in _run_prover
+    return _run_cfg_group(
+  File "/nix/store/4l084li5y3yhw365rf6i1m9cyaa845zl-kontrol-pyk-env/lib/python3.10/site-packages/kontrol/prove.py", line 533, in _run_cfg_group
+    process_pool.join()
+  File "/nix/store/4l084li5y3yhw365rf6i1m9cyaa845zl-kontrol-pyk-env/lib/python3.10/site-packages/multiprocess/pool.py", line 665, in join
+    self._worker_handler.join()
+  File "/nix/store/hg8z7jqs9pwg114dh6s34iqrv5aswmrw-python3-3.10.14/lib/python3.10/threading.py", line 1096, in join
+    self._wait_for_tstate_lock()
+  File "/nix/store/hg8z7jqs9pwg114dh6s34iqrv5aswmrw-python3-3.10.14/lib/python3.10/threading.py", line 1116, in _wait_for_tstate_lock
+    if lock.acquire(block, timeout):
+KeyboardInterrupt

@@ -1,0 +1,16 @@
+🏃 Running Kontrol proofs 🏃 
+ Add `--verbose` to `kontrol prove` for more details!
+Selected functions: test%formal%PropertyFormal.test_budgetAndValuation(uint256)
+                    test%formal%PropertyFormal.test_excessBudget(uint256)
+Running setup functions in parallel: test%formal%PropertyFormal.setUp()
+test%formal%PropertyFo… PASSED: 12 nodes: 0 pending|1 passed|0 failing|0 vacuou…
+Running test functions in parallel: 
+test%formal%PropertyFormal.test_budgetAndValuation(uint256)
+                                    test%formal%PropertyFormal.test_excessBudget
+(uint256)
+WARNING 2026-09-20 05:20:24,528 pyk.kcfg.kcfg - Extending KCFG with: vacuous node: 18
+⠴ 0:01… Multi-proof Mode (2 workers) Finished 2/2 completed. 2 passed. 0 failed.
+✨ PROOF PASSED ✨ test%formal%PropertyFormal.test_budgetAndValuation(uint256):0
+⏳ Time: 1m 25s ⏳
+✨ PROOF PASSED ✨ test%formal%PropertyFormal.test_excessBudget(uint256):0
+⏳ Time: 51s ⏳

@@ -1,6 +1,6 @@
 export {
   RothbitApp,
   type RothbitAppProps
-} from './App.js'
+} from './App'
 
-export { RothbitWalletScreen } from './RothbitWalletScreen.js'
+export { RothbitWalletScreen } from './RothbitWalletScreen'

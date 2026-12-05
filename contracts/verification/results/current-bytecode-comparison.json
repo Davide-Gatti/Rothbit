@@ -1,0 +1,44 @@
+{
+  "Property": {
+    "bytecode": {
+      "exact_equal": false,
+      "without_trailing_metadata_equal": true,
+      "old_sha256": "a25ee93d750ecb7c75a539de2c7fc94a2998e2f8c7a996dd20272c398abfacdd",
+      "current_sha256": "cb53ee2bbe555d8deb58b50194f5a223cb3a2e15f80dc7f427010d155236bc16"
+    },
+    "deployedBytecode": {
+      "exact_equal": false,
+      "without_trailing_metadata_equal": true,
+      "old_sha256": "31ca587c057c62b8f1c073d334bcbc0e1805341c077ca79abf9211243ff62196",
+      "current_sha256": "367a4eae7666f383dd7b69dbc258e148f8f5749506dd4f10b662ce228606d4bc"
+    }
+  },
+  "TAG": {
+    "bytecode": {
+      "exact_equal": true,
+      "without_trailing_metadata_equal": true,
+      "old_sha256": "9b65b987aab7e43c2ca21de3b928b7174031249413358f0134846bf6a67eab4e",
+      "current_sha256": "9b65b987aab7e43c2ca21de3b928b7174031249413358f0134846bf6a67eab4e"
+    },
+    "deployedBytecode": {
+      "exact_equal": true,
+      "without_trailing_metadata_equal": true,
+      "old_sha256": "08b2748d8b8373e3b873251a2a28a06033a8af5442598e45827bd6163c57f6d1",
+      "current_sha256": "08b2748d8b8373e3b873251a2a28a06033a8af5442598e45827bd6163c57f6d1"
+    }
+  },
+  "LiquidityPool": {
+    "bytecode": {
+      "exact_equal": true,
+      "without_trailing_metadata_equal": true,
+      "old_sha256": "9cddacb8e28429bc981e90df4b82fdd1aa13414f22254d78f0cac6ca3552c6c2",
+      "current_sha256": "9cddacb8e28429bc981e90df4b82fdd1aa13414f22254d78f0cac6ca3552c6c2"
+    },
+    "deployedBytecode": {
+      "exact_equal": true,
+      "without_trailing_metadata_equal": true,
+      "old_sha256": "c36934699751c9625091f433d56bd5e4a6aefa0884ba53651453ca2722bb9d39",
+      "current_sha256": "c36934699751c9625091f433d56bd5e4a6aefa0884ba53651453ca2722bb9d39"
+    }
+  }
+}

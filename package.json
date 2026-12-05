@@ -2,62 +2,82 @@
   "name": "rothbit-wallet",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "npm@11.6.0",
+  "engines": {
+    "npm": ">=11.6.0"
+  },
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "start": "expo start --dev-client",
-    "android:prepare": "node scripts/install-bare-android.mjs && npm run bundle:wdk && npm run link:bare:android",
-    "android": "npm run android:prepare && expo run:android --device",
+    "start": "node scripts/start-dev.mjs start",
+    "android:prepare": "npm run bundle:wdk && npm run link:bare:android",
+    "android": "npm run android:prepare && node scripts/start-dev.mjs android",
+    "apk:android": "node scripts/build-android-apk.mjs",
+    "dev:services": "node scripts/start-dev.mjs services",
     "android:generate": "expo prebuild --clean --platform android",
     "setup:bare:android": "npm run android:prepare",
-    "link:bare:android": "node node_modules/react-native-bare-kit/android/link.mjs",
-    "bundle:wdk": "node scripts/build-wdk-bundle.mjs",
+    "link:bare:android": "node scripts/link-bare-android.mjs",
+    "bundle:wdk": "node scripts/apply-custody-patches.mjs && node scripts/build-wdk-bundle.mjs",
     "bundle:wdk:source": "wdk-worklet-bundler generate --source-only",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
     "check": "npm run typecheck && npm test",
     "check:bare": "node --test tests/bare-runtime.test.mjs",
-    "doctor": "npx expo-doctor && npx expo-modules-autolinking verify --verbose"
+    "doctor": "npx expo-doctor && npx expo-modules-autolinking verify --verbose",
+    "moonpay:setup": "node scripts/setup-moonpay.mjs",
+    "moonpay:check": "node --env-file=.env.moonpay scripts/check-moonpay.mjs",
+    "moonpay:server": "node --env-file=.env.moonpay backend/startMoonpayServer.mjs",
+    "postinstall": "node scripts/apply-custody-patches.mjs",
+    "ethereum:setup": "node scripts/setup-ethereum.mjs",
+    "ethereum:server": "node --env-file=.env.ethereum backend/startEthereumProxy.mjs",
+    "ethereum:check": "node --env-file=.env.ethereum scripts/check-ethereum.mjs"
   },
   "dependencies": {
+    "@ledgerhq/ledger-bitcoin": "0.3.1",
+    "@moonpay/react-native-moonpay-sdk": "1.1.8",
+    "@noble/hashes": "2.4.0",
+    "@react-native-community/datetimepicker": "9.1.0",
+    "@react-native-masked-view/masked-view": "0.3.2",
+    "@rothbit/wdk-bitcoin": "file:modules/rothbit-wdk-bitcoin",
+    "@rothbit/wdk-moonpay": "file:modules/rothbit-wdk-moonpay",
     "@tetherto/wdk": "1.0.0-beta.14",
+    "@tetherto/wdk-protocol-fiat-moonpay": "1.0.0-beta.3",
     "@tetherto/wdk-react-native-core": "1.0.0-beta.14",
-    "@utexo/rgb-lightning-node-bare": "0.1.0-beta.14",
-    "@utexo/wdk-rgb-lightning": "0.1.0-beta.14",
+    "@tetherto/wdk-wallet-btc": "1.0.0-beta.17",
+    "@tetherto/wdk-wallet-evm-erc-4337": "1.0.0-beta.20",
     "babel-preset-expo": "~57.0.0",
+    "bitcoinjs-lib": "7.0.1",
+    "ethers": "6.17.0",
     "expo": "~57.0.7",
     "expo-build-properties": "~57.0.6",
     "expo-crypto": "~57.0.0",
     "expo-dev-client": "~57.0.5",
+    "expo-linear-gradient": "~57.0.1",
     "expo-local-authentication": "~57.0.0",
+    "expo-web-browser": "57.0.3",
     "react": "19.2.3",
     "react-native": "0.86.0",
-    "react-native-bare-kit": "0.15.0",
-    "react-native-fs": "^2.20.0"
+    "react-native-bare-kit": "0.15.6",
+    "react-native-mmkv": "4.3.2",
+    "react-native-webview": "14.0.1"
   },
   "devDependencies": {
     "@tetherto/wdk-worklet-bundler": "1.0.0-beta.6",
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.0",
-    "@types/react-native-fs": "^2.8.3",
+    "bare-pack": "2.2.5",
     "typescript": "~6.0.3"
   },
   "expo": {
     "doctor": {
       "reactNativeDirectoryCheck": {
-        "exclude": [
-          "react-native-fs"
-        ]
+        "exclude": []
       }
     }
   },
   "overrides": {
-    "@tetherto/wdk-react-native-core": {
-      "expo-crypto": "$expo-crypto",
-      "@tetherto/wdk-react-native-secure-storage": {
-        "expo-crypto": "$expo-crypto",
-        "expo-local-authentication": "$expo-local-authentication"
-      }
-    }
+    "@tetherto/wdk-wallet": "1.0.0-beta.17",
+    "expo-crypto": "$expo-crypto",
+    "expo-local-authentication": "$expo-local-authentication"
   }
 }

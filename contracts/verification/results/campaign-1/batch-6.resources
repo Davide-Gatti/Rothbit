@@ -1,0 +1,23 @@
+	Command being timed: "timeout --signal=INT --kill-after=30s 20m kontrol prove --match-test PropertyFormal.test_transferAndAllowance( --match-test PropertyFormal.test_twoStepOwnership( --workers 2 --max-frontier-parallel 1 --reinit --no-fail-fast --step-timeout 300"
+	User time (seconds): 256.64
+	System time (seconds): 22.94
+	Percent of CPU this job got: 139%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:19.77
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1033340
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1
+	Minor (reclaiming a frame) page faults: 11986096
+	Voluntary context switches: 504155
+	Involuntary context switches: 9750
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 826544
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

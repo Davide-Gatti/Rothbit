@@ -1,0 +1,15 @@
+🔨 Building Kontrol project 🔨 
+ Add `--verbose` to `kontrol build` for more details!
+✅ Success! Kontrol project built 💪
+🏃 Running Kontrol proofs 🏃 
+ Add `--verbose` to `kontrol prove` for more details!
+Selected functions: 
+test%formal%DepletionFormal.test_fullRedemptionLeavesUnusableCollateral()
+Running setup functions in parallel: 
+
+Running test functions in parallel: 
+test%formal%DepletionFormal.test_fullRedemptionLeavesUnusableCollateral()
+🏃 Running Kontrol proofs 🏃 
+ Add `--verbose` to `kontrol prove` for more details!
+Selected functions: test%formal%PoolFormal.test_conversionDeposit(uint256)
+Running setup functions in parallel: test%formal%PoolFormal.setUp()

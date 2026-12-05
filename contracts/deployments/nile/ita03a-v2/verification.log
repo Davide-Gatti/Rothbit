@@ -1,0 +1,130 @@
+
+> verify:nile
+> node scripts/verify-nile.mjs
+
+{
+    "checkedAt": "2026-10-09T19:31:20.312Z",
+    "chainId": 3448148188,
+    "transactions": {
+        "TAG": {
+            "txId": "099518fd058185550af9fe6f00f27c7329d66783545a5d70091afaf3102211a2",
+            "block": 71680881,
+            "feeSun": 93844500,
+            "energy": 867105,
+            "result": "SUCCESS"
+        },
+        "LiquidityPool": {
+            "txId": "12876d8b9cf0db9e403ab5289295fe7b53a0983de3710a4ddc83e2fb7d281eff",
+            "block": 71680901,
+            "feeSun": 368158300,
+            "energy": 3481453,
+            "result": "SUCCESS"
+        },
+        "TransparentUpgradeableProxy": {
+            "txId": "9d604b428ff3b334f356125bf23b4196c07a5e58ad5de440c897e5a1e438f6ed",
+            "block": 71680921,
+            "feeSun": 72782100,
+            "energy": 678941,
+            "result": "SUCCESS"
+        },
+        "TAG.setPool": {
+            "txId": "3e65ee6fe56b0febdc9a8876fa3e4f8780e090b5467aa923ae1e328d0d76356b",
+            "block": 71680942,
+            "feeSun": 2595700,
+            "energy": 25957,
+            "result": "SUCCESS"
+        },
+        "Property": {
+            "txId": "4c6db87c2d01e0af065770bd59a35677263cba87ee38bb941d796260c873dc14",
+            "block": 71680973,
+            "feeSun": 138150700,
+            "energy": 1281497,
+            "result": "SUCCESS"
+        },
+        "Pool.addAllowedProperty": {
+            "txId": "a6b78739406b4781ed28ed45a0231684a3f6436d4d08ebb5e2c52bfe7873e6ef",
+            "block": 71680994,
+            "feeSun": 2752200,
+            "energy": 24382,
+            "result": "SUCCESS"
+        },
+        "Property.setPool": {
+            "txId": "f8eefdfc64a4fc14591194b52f6b869ab80e0ceacf8c1f98d5d88cc31c00102a",
+            "block": 71681014,
+            "feeSun": 2892000,
+            "energy": 25780,
+            "result": "SUCCESS"
+        },
+        "Property.transfer": {
+            "txId": "7e2fcbd59a81da4a968bf3785889e090db1b59e93aafd1472305b00e564bcb7f",
+            "block": 71681386,
+            "feeSun": 3149400,
+            "result": "SUCCESS"
+        }
+    },
+    "checks": {
+        "runtimeHashes": "passed",
+        "ownersAndLinks": "passed",
+        "category": "ITA03A",
+        "tagSupply": "0",
+        "tagValue": "0",
+        "reserveUSDT": "0",
+        "reserveTAG": "0",
+        "totalLiquidity": "0",
+        "proxySlots": "passed",
+        "proxyCannotReinitialize": {
+            "result": "rejected as expected",
+            "revertData": "f92ee8a9"
+        },
+        "implementationCannotInitialize": {
+            "result": "rejected as expected",
+            "revertData": "f92ee8a9"
+        },
+        "ownerCannotMintTAG": {
+            "result": "rejected as expected",
+            "revertData": "08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000001343616c6c6572206d75737420626520706f6f6c00000000000000000000000000"
+        },
+        "propertyTransfer": {
+            "contract": "TSTR86GV9aKUyTw5GSNQoZYqeYkRfdUcd1",
+            "sender": "TYb2sanu4gBP1dfFzSc4Ap5WDSecfxjws1",
+            "recipient": "TXyANctgR92QW4RAGpHSYkPJ39GPcyo63U",
+            "amountUnits": "21000000000000",
+            "after": {
+                "sender": "0",
+                "recipient": "21000000000000",
+                "owner": "TYb2sanu4gBP1dfFzSc4Ap5WDSecfxjws1",
+                "valueUnits": "300000000000"
+            },
+            "result": "passed"
+        },
+        "property": {
+            "address": "TSTR86GV9aKUyTw5GSNQoZYqeYkRfdUcd1",
+            "config": {
+                "tagCode": "ITA03A",
+                "name": "Rothbit Demo Property",
+                "symbol": "RDEMO",
+                "valueUSD": "300000",
+                "valueUnits": "300000000000",
+                "owner": "TYb2sanu4gBP1dfFzSc4Ap5WDSecfxjws1",
+                "recipient": "TYb2sanu4gBP1dfFzSc4Ap5WDSecfxjws1",
+                "demo": true,
+                "pool": "TKj5aPwVmPFLpVp2c3kKvmWwjorDqgSGtf"
+            },
+            "result": "passed"
+        },
+        "propertyCannotMintBeforeFirstYear": {
+            "result": "rejected as expected",
+            "revertData": "08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000001a416e6e75616c206d696e74206c696d6974206578636565646564000000000000"
+        },
+        "propertyCannotRelinkPool": {
+            "result": "rejected as expected",
+            "revertData": "08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000010506f6f6c20616c72656164792073657400000000000000000000000000000000"
+        }
+    },
+    "totalFeeSun": 684324900,
+    "coreDeploymentFeeSun": 537380600,
+    "propertyDeploymentFeeSun": 143794900,
+    "propertyTransferFeeSun": 3149400,
+    "walletBalanceSun": 1711938700,
+    "status": "passed"
+}

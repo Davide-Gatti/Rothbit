@@ -1,0 +1,24 @@
+
+> deploy:nile
+> node scripts/deploy-nile.mjs
+
+Nile, owner TYb2sanu4gBP1dfFzSc4Ap5WDSecfxjws1, saldo 2396.2636 TRX
+TAG: inviata 099518fd058185550af9fe6f00f27c7329d66783545a5d70091afaf3102211a2
+TAG: confermata, costo 93.8445 TRX
+LiquidityPool: inviata 12876d8b9cf0db9e403ab5289295fe7b53a0983de3710a4ddc83e2fb7d281eff
+LiquidityPool: confermata, costo 368.1583 TRX
+TransparentUpgradeableProxy: inviata 9d604b428ff3b334f356125bf23b4196c07a5e58ad5de440c897e5a1e438f6ed
+TransparentUpgradeableProxy: confermata, costo 72.7821 TRX
+TAG.setPool: inviata 3e65ee6fe56b0febdc9a8876fa3e4f8780e090b5467aa923ae1e328d0d76356b
+TAG.setPool: confermata, costo 2.5957 TRX
+{
+    "status": "verified",
+    "contracts": {
+        "TAG": "TP3W2FX4kyAXcmsRqdehzZ3seDP214uEqV",
+        "LiquidityPool": "TQFA3yKMwAMhL4P79PEzmZvPFgeQ2P73RQ",
+        "TransparentUpgradeableProxy": "TKj5aPwVmPFLpVp2c3kKvmWwjorDqgSGtf",
+        "ProxyAdmin": "TAPc5L54HU9G2vtP8KHRnHFa1JY7Y5YBvR"
+    },
+    "totalFeeTRX": 537.3806,
+    "finalBalanceTRX": 1858.883
+}

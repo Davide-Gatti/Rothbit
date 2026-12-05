@@ -1,17 +1,22 @@
 {
   "expo": {
-    "name": "Rothbit Wallet Dev",
+    "name": "Rothbit Wallet",
     "slug": "rothbit-wallet-dev",
-    "version": "0.1.0",
+    "version": "0.1.13",
     "platforms": [
       "android"
     ],
     "android": {
       "package": "com.rothbit.wallet.dev",
+      "versionCode": 14,
       "allowBackup": false,
       "permissions": [
         "android.permission.INTERNET"
-      ]
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./frontend/images/rothbit-ui.png",
+        "backgroundColor": "#000313"
+      }
     },
     "updates": {
       "enabled": false,
@@ -24,12 +29,19 @@
         {
           "android": {
             "minSdkVersion": 29,
+            "useLegacyPackaging": true,
             "buildArchs": [
-              "arm64-v8a"
+              "arm64-v8a",
+              "x86_64"
             ]
           }
         }
-      ]
-    ]
+      ],
+      "@react-native-community/datetimepicker",
+      "./plugins/withWalletCustody.cjs",
+      "./plugins/withSystemBars.cjs",
+      "./plugins/withAppBranding.cjs"
+    ],
+    "icon": "./frontend/images/rothbit-ui.png"
   }
 }

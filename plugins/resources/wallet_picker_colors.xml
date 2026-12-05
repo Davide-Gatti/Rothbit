@@ -1,0 +1,5 @@
+<resources>
+    <color name="rothbit_picker_blue">#005CFF</color>
+    <color name="rothbit_picker_blue_defi_surface">#000D55</color>
+    <color name="rothbit_picker_blue_defi_text_secondary">#B9D9FF</color>
+</resources>

@@ -1,0 +1,23 @@
+{
+  "default": {
+    "passed": 154,
+    "failed": 0,
+    "skipped": 0,
+    "log": "verification/results/foundry-current-default.log",
+    "sha256": "80f406ec55c6355a96b5f105303f7ff90020e61fa1d6f45db4fd71661cb96dc0"
+  },
+  "security": {
+    "passed": 154,
+    "failed": 0,
+    "skipped": 0,
+    "log": "verification/results/foundry-current-security.log",
+    "sha256": "cc3b6041e50035f03c933633b74ac856406a22a7b04acf70749113534a37e72b"
+  },
+  "formal": {
+    "passed": 40,
+    "failed": 0,
+    "skipped": 0,
+    "log": "verification/results/foundry-current-formal.log",
+    "sha256": "557b73a159743bd2cfa27aed4188e4f5c9c7ad3307eb0207c3c83959baf1c52c"
+  }
+}

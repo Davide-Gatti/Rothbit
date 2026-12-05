@@ -1,0 +1,69 @@
+usage: kontrol show [-h] [--version VERSION] [--verbose] [--debug]
+                    [-I INCLUDES] [--main-module MAIN_MODULE]
+                    [--syntax-module SYNTAX_MODULE]
+                    [--md-selector MD_SELECTOR] [--depth DEPTH] [--node NODES]
+                    [--node-delta NODE_DELTAS] [--failure-information]
+                    [--no-failure-information] [--to-module] [--pending]
+                    [--failing] [--counterexample-information] [--minimize]
+                    [--no-minimize] [--sort-collections]
+                    [--foundry-project-root FOUNDRY_ROOT] [--enum-constraints]
+                    [--config-file CONFIG_FILE]
+                    [--config-profile CONFIG_PROFILE] [--omit-unstable-output]
+                    [--to-kevm-claims] [--to-kevm-rules]
+                    [--kevm-claim-dir KEVM_CLAIM_DIR] [--use-hex-encoding]
+                    [--expand-config] [--minimize-kcfg]
+                    test
+
+positional arguments:
+  test                  Test to run
+
+options:
+  -h, --help            show this help message and exit
+  --version VERSION     Version of the test to use
+  --verbose, -v         Verbose output.
+  --debug               Debug output.
+  -I INCLUDES           Directories to lookup K definitions in.
+  --main-module MAIN_MODULE
+                        Name of the main module.
+  --syntax-module SYNTAX_MODULE
+                        Name of the syntax module.
+  --md-selector MD_SELECTOR
+                        Code selector expression to use when reading markdown.
+  --depth DEPTH         Maximum depth to execute to.
+  --node NODES          List of nodes to display as well.
+  --node-delta NODE_DELTAS
+                        List of nodes to display delta for.
+  --failure-information
+                        Show failure summary for cfg.
+  --no-failure-information
+                        Do not show failure summary for cfg.
+  --to-module           Output edges as a K module.
+  --pending             Also display pending nodes.
+  --failing             Also display failing nodes.
+  --counterexample-information
+                        Show models for failing nodes. Should be called with
+                        the '--failure-information' flag.
+  --minimize            Minimize output.
+  --no-minimize         Do not minimize output.
+  --sort-collections    Sort collections before outputting term.
+  --foundry-project-root FOUNDRY_ROOT
+                        Path to Foundry project root directory.
+  --enum-constraints    Add constraints for enum function arguments and
+                        storage slots.
+  --config-file CONFIG_FILE
+                        Path to Pyk config file.
+  --config-profile CONFIG_PROFILE
+                        Config profile to be used.
+  --omit-unstable-output
+                        Strip output that is likely to change without the
+                        contract logic changing
+  --to-kevm-claims      Generate a K module which can be run directly as KEVM
+                        claims for the given KCFG (best-effort).
+  --to-kevm-rules       Generate a K module which can be used to optimize KEVM
+                        execution (best-effort).
+  --kevm-claim-dir KEVM_CLAIM_DIR
+                        Path to write KEVM claim files at.
+  --use-hex-encoding    Print elements in hexadecimal encoding.
+  --expand-config       When printing nodes, always show full bytecode in code
+                        and program cells, and do not hide jumpDests cell.
+  --minimize-kcfg       Run KCFG minimization routine before displaying it.

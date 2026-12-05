@@ -1,0 +1,223 @@
+No files changed, compilation skipped
+Warning: Failure from "/home/Takeshi/dev/Rothbit-Wallet/contracts/cache/invariant/failures/LiquidityInvariantTest/invariant_accountingAndCollateral" file was ignored because test contract bytecode has changed.
+
+Ran 21 tests for test/liquidityOperations.t.sol:LiquidityOperationsTest
+[PASS] test_TAGtoPropertyEvent(uint256,bool,bool) (runs: 256, μ: 329397, ~: 264515)
+[PASS] test_constructorChecks() (gas: 433690)
+[PASS] test_depositLimitsAndRounding() (gas: 314107)
+[PASS] test_depositMinimumAfterPropertyFee() (gas: 443431)
+[PASS] test_depositOtherLimitingToken() (gas: 299011)
+[PASS] test_donationsCannotDiluteDepositors(bool) (runs: 256, μ: 345655, ~: 345655)
+[PASS] test_feesAfterAllUsersExitStayWithPool() (gas: 450570)
+[PASS] test_finiteAllowanceConsumedExactly() (gas: 320943)
+[PASS] test_initialDepositAndEvents() (gas: 254709)
+[PASS] test_initialMinimumCannotCaptureDonation() (gas: 357370)
+[PASS] test_initialProductOverflow() (gas: 39950)
+[PASS] test_initialThreshold(uint256) (runs: 256, μ: 43452, ~: 42269)
+[PASS] test_insufficientAllowanceOrBalance(bool,bool) (runs: 256, μ: 283997, ~: 295997)
+[PASS] test_invalidInputs() (gas: 341262)
+[PASS] test_liquidityCalculationOverflowReverts() (gas: 340622)
+[PASS] test_propertyToTAGEvent(uint256,bool,bool) (runs: 256, μ: 280622, ~: 222488)
+[PASS] test_repeatPartialAndFinalWithdrawal() (gas: 484102)
+[PASS] test_roundTripFuzz(uint256,uint256,uint256,uint256) (runs: 256, μ: 337961, ~: 338489)
+[PASS] test_slippageAfterSwap() (gas: 389504)
+[PASS] test_swapEvent(bool,uint256,bool) (runs: 256, μ: 267337, ~: 272284)
+[PASS] test_zeroRoundedDepositAndWithdrawal() (gas: 248609)
+Suite result: ok. 21 passed; 0 failed; 0 skipped; finished in 2.10s (3.74s CPU time)
+
+Ran 29 tests for test/adversarial/liquidityPool.t.sol:LiquidityPoolAdversarialTest
+[PASS] test_TAGtoPropertyBurnReverts() (gas: 2232091)
+[PASS] test_TAGtoPropertyFeeRollback() (gas: 2288592)
+[PASS] test_TAGtoPropertyInsufficientPoolBalance() (gas: 2238043)
+[PASS] test_TAGtoPropertyPropertySupplyZero() (gas: 2176188)
+[PASS] test_TAGtoPropertyPropertyValueZero() (gas: 2208508)
+[PASS] test_TAGtoPropertyReadReverts(bool,bool) (runs: 256, μ: 2243305, ~: 2242836)
+[PASS] test_TAGtoPropertyReentrancy(bool) (runs: 256, μ: 2354804, ~: 2356185)
+[PASS] test_TAGtoPropertyTAGSupplyZero() (gas: 2191555)
+[PASS] test_TAGtoPropertyTransferReturnsFalse() (gas: 2241065)
+[PASS] test_TAGtoPropertyTransferReverts() (gas: 2240273)
+[PASS] test_TAGtoPropertyUpdateReverts() (gas: 2239030)
+[PASS] test_propertyToTAGFeeMintReverts() (gas: 2219807)
+[PASS] test_propertyToTAGMintReverts() (gas: 2225347)
+[PASS] test_propertyToTAGPropertySupplyZero() (gas: 2112271)
+[PASS] test_propertyToTAGPropertyValueZero() (gas: 2129601)
+[PASS] test_propertyToTAGReadReverts(bool,bool) (runs: 256, μ: 2170090, ~: 2170574)
+[PASS] test_propertyToTAGReentrancy(bool) (runs: 256, μ: 2336642, ~: 2335251)
+[PASS] test_propertyToTAGTAGSupplyZero() (gas: 2112603)
+[PASS] test_propertyToTAGTransferReturnsFalse() (gas: 2194887)
+[PASS] test_propertyToTAGTransferReverts() (gas: 2194065)
+[PASS] test_propertyToTAGUpdateReverts() (gas: 2220990)
+[PASS] test_setFakeData() (gas: 1055408)
+[PASS] test_swapEmptyReturn(bool,bool) (runs: 256, μ: 6286852, ~: 6286876)
+[PASS] test_swapInsufficientPoolBalance(bool) (runs: 256, μ: 1739188, ~: 1739225)
+[PASS] test_swapReentrancy(bool,bool,uint8) (runs: 256, μ: 6298848, ~: 6309341)
+[PASS] test_swapReserveOverflow(bool) (runs: 256, μ: 2114736, ~: 2114725)
+[PASS] test_swapTokenWithoutCode(bool,bool) (runs: 256, μ: 1643945, ~: 1639319)
+[PASS] test_swapTransferReturnsFalse(bool,bool) (runs: 256, μ: 1677634, ~: 1673251)
+[PASS] test_swapTransferReverts(bool,bool) (runs: 256, μ: 1676712, ~: 1672650)
+Suite result: ok. 29 passed; 0 failed; 0 skipped; finished in 2.47s (15.62s CPU time)
+
+Ran 25 tests for test/liquidityRegression.t.sol:LiquidityRegressionTest
+[PASS] test_TAGtoProperty() (gas: 151632)
+[PASS] test_TAGtoPropertyCollateralRoundsToZero() (gas: 5279485)
+[PASS] test_TAGtoPropertyDepletesGlobalSupply() (gas: 5343940)
+[PASS] test_TAGtoPropertyDifferentUsers() (gas: 190477)
+[PASS] test_TAGtoPropertyEntireSupply() (gas: 5438196)
+[PASS] test_TAGtoPropertyFee() (gas: 256633)
+[PASS] test_TAGtoPropertyLargeIntermediate() (gas: 5467607)
+[PASS] test_TAGtoPropertyRepeated() (gas: 285274)
+[PASS] test_TAGtoPropertyTAGValueZero() (gas: 5349328)
+[PASS] test_addAllowedPropertyDeposit() (gas: 166018)
+[PASS] test_existingPoolLargeIntermediate() (gas: 5540678)
+[PASS] test_operationEventsNotEmittedOnRevert(uint8) (runs: 256, μ: 449877, ~: 448492)
+[PASS] test_propertyToTAG() (gas: 148965)
+[PASS] test_propertyToTAGDifferentUsers() (gas: 192865)
+[PASS] test_propertyToTAGFee() (gas: 192628)
+[PASS] test_propertyToTAGLargeIntermediate() (gas: 5419294)
+[PASS] test_propertyToTAGTAGValueZero() (gas: 5350664)
+[PASS] test_propertyToTAGValueOverflow() (gas: 5370291)
+[PASS] test_swapDenominatorOverflow() (gas: 5466796)
+[PASS] test_swapDifferentUsers(bool) (runs: 256, μ: 289476, ~: 289453)
+[PASS] test_swapLargeAmount(bool) (runs: 256, μ: 275773, ~: 275773)
+[PASS] test_swapNumeratorOverflow() (gas: 5448495)
+[PASS] test_swapRepeated() (gas: 311003)
+[PASS] test_swapTAGtoUSDT() (gas: 277483)
+[PASS] test_swapUSDTtoTAG() (gas: 277388)
+Suite result: ok. 25 passed; 0 failed; 0 skipped; finished in 2.59s (1.91s CPU time)
+
+Ran 10 tests for test/adversarial/liquidityOperations.t.sol:LiquidityOperationsAdversarialTest
+[PASS] test_conversionRejectsInexactFee(uint8) (runs: 256, μ: 466210, ~: 465824)
+[PASS] test_emptyReturn(bool) (runs: 256, μ: 329077, ~: 329077)
+[PASS] test_feeMintFailureRollsBack() (gas: 237829)
+[PASS] test_finalCheckRejectsCallbackDeficit(uint8,bool) (runs: 256, μ: 494239, ~: 445521)
+[PASS] test_inexactMintAndBurn(uint8,bool) (runs: 256, μ: 484929, ~: 477056)
+[PASS] test_missingBacking(bool,bool) (runs: 256, μ: 310426, ~: 310765)
+[PASS] test_operationsRejectMissingBacking(uint8,bool) (runs: 256, μ: 422402, ~: 382435)
+[PASS] test_reentrancyAllDirections(uint8,uint8,bool) (runs: 256, μ: 471948, ~: 448511)
+[PASS] test_swapRejectsInexactTransfers(uint8,bool,bool) (runs: 256, μ: 345591, ~: 349251)
+[PASS] test_transferFailuresRollback(uint8,bool,bool,bool) (runs: 256, μ: 337842, ~: 346550)
+Suite result: ok. 10 passed; 0 failed; 0 skipped; finished in 2.59s (5.20s CPU time)
+
+Ran 57 tests for test/liquidityPool.t.sol:LiquidityPoolTest
+[PASS] test_TAGtoPropertyAddressZero() (gas: 140173)
+[PASS] test_TAGtoPropertyAmountExceedsSupply() (gas: 290408)
+[PASS] test_TAGtoPropertyAmountZero() (gas: 142531)
+[PASS] test_TAGtoPropertyBurnFailureRollsBackFee() (gas: 320896)
+[PASS] test_TAGtoPropertyFeeAllowance() (gas: 363381)
+[PASS] test_TAGtoPropertyFeeMinimum() (gas: 292454)
+[PASS] test_TAGtoPropertyFeeRounding(uint256) (runs: 257, μ: 245673, ~: 249989)
+[PASS] test_TAGtoPropertyFuzz(uint256) (runs: 257, μ: 254767, ~: 255817)
+[PASS] test_TAGtoPropertyInsufficientBalance() (gas: 235750)
+[PASS] test_TAGtoPropertyInsufficientDeposit() (gas: 292865)
+[PASS] test_TAGtoPropertyInsufficientOutput() (gas: 242384)
+[PASS] test_TAGtoPropertyNotAllowed() (gas: 142535)
+[PASS] test_TAGtoPropertyPropertyRoundsToZero() (gas: 250522)
+[PASS] test_TAGtoPropertyRounding() (gas: 5329175)
+[PASS] test_addAllowedProperty() (gas: 43868)
+[PASS] test_addAllowedPropertyAddressZero() (gas: 11701)
+[PASS] test_addAllowedPropertyNewOwner() (gas: 46955)
+[PASS] test_addAllowedPropertyUnauthorized() (gas: 18760)
+[PASS] test_annualMintAndRevaluationAffectConversions() (gas: 501961)
+[PASS] test_propertyConversionsDifferentProperties() (gas: 1859937)
+[PASS] test_propertyFeeBeforeInitializationUnavailableForSwap() (gas: 207956)
+[PASS] test_propertyToTAGAddressZero() (gas: 141994)
+[PASS] test_propertyToTAGAmountZero() (gas: 142231)
+[PASS] test_propertyToTAGCollateralRoundsToZero() (gas: 46125)
+[PASS] test_propertyToTAGFeeRounding(uint256) (runs: 257, μ: 176056, ~: 191811)
+[PASS] test_propertyToTAGFuzz(uint256) (runs: 257, μ: 193449, ~: 200951)
+[PASS] test_propertyToTAGInsufficientAllowance() (gas: 178455)
+[PASS] test_propertyToTAGInsufficientBalance() (gas: 183706)
+[PASS] test_propertyToTAGNotAllowed() (gas: 142109)
+[PASS] test_propertyToTAGRepeated() (gas: 222330)
+[PASS] test_propertyToTAGRounding() (gas: 5293341)
+[PASS] test_propertyToTAGTAGRoundsToZero() (gas: 5218987)
+[PASS] test_swapAllowanceOneBelow(bool) (runs: 256, μ: 352008, ~: 352094)
+[PASS] test_swapAmountOverflow(bool) (runs: 256, μ: 336377, ~: 336377)
+[PASS] test_swapAmountZero(bool) (runs: 256, μ: 327627, ~: 327647)
+[PASS] test_swapDirectDonation(bool) (runs: 256, μ: 301551, ~: 301528)
+[PASS] test_swapFiniteAllowance(bool) (runs: 256, μ: 275156, ~: 275165)
+[PASS] test_swapFuzz(uint256,uint256,uint256,bool) (runs: 256, μ: 294077, ~: 294641)
+[PASS] test_swapInfiniteAllowance(bool) (runs: 256, μ: 276663, ~: 276672)
+[PASS] test_swapInsufficientAllowance(bool) (runs: 256, μ: 347170, ~: 347083)
+[PASS] test_swapInsufficientBalance(bool) (runs: 256, μ: 357326, ~: 357410)
+[PASS] test_swapInsufficientOutput(bool) (runs: 256, μ: 341558, ~: 341586)
+[PASS] test_swapMaximumMinimum(bool) (runs: 256, μ: 337505, ~: 337487)
+[PASS] test_swapMinimumOutputFuzz(uint256,bool) (runs: 256, μ: 340078, ~: 338775)
+[PASS] test_swapPropertyDataUnchanged(bool) (runs: 256, μ: 395324, ~: 395310)
+[PASS] test_swapReservesZero(bool) (runs: 256, μ: 20421, ~: 20421)
+[PASS] test_swapRoundTrip(bool) (runs: 256, μ: 315064, ~: 315064)
+[PASS] test_swapSequenceFuzz(uint256,uint256) (runs: 256, μ: 1066403, ~: 1007901)
+[PASS] test_swapZeroOutputAllowed(bool) (runs: 256, μ: 332517, ~: 332551)
+[PASS] test_swapZeroOutputRejected(bool) (runs: 256, μ: 337807, ~: 337827)
+[PASS] test_transferOwnership() (gas: 19611)
+[PASS] test_transferOwnershipAddressZero() (gas: 12123)
+[PASS] test_transferOwnershipPoolDataUnchanged() (gas: 430223)
+[PASS] test_transferOwnershipRepeated() (gas: 27801)
+[PASS] test_transferOwnershipSameOwner() (gas: 39532)
+[PASS] test_transferOwnershipUnauthorized(address) (runs: 256, μ: 16802, ~: 16802)
+[PASS] test_unlinkedPoolRollsBackDeposit() (gas: 3712200)
+Suite result: ok. 57 passed; 0 failed; 0 skipped; finished in 2.59s (6.32s CPU time)
+
+Ran 10 tests for test/tokens.t.sol:TokensTest
+[PASS] testFuzz_annualBudget(uint256) (runs: 257, μ: 100995, ~: 101466)
+[PASS] test_TAGPermissionsAndOwnership() (gas: 70937)
+[PASS] test_annualBoundariesAndNoCarry() (gas: 141247)
+[PASS] test_conversionRollbackAndRounding() (gas: 291861)
+[PASS] test_failedBurnRollsBackFeeAndAccounting() (gas: 249576)
+[PASS] test_initialStateAndERC20() (gas: 124192)
+[PASS] test_invalidPropertyInputs() (gas: 327226)
+[PASS] test_invalidTAGInputsAndPool() (gas: 2031942)
+[PASS] test_propertyPermissionsAndOwnership() (gas: 52781)
+[PASS] test_realTokenConversions() (gas: 261047)
+Suite result: ok. 10 passed; 0 failed; 0 skipped; finished in 2.60s (2.61s CPU time)
+
+Ran 2 tests for test/liquidityInvariant.t.sol:LiquidityInvariantTest
+[PASS] invariant_accountingAndCollateral() (runs: 256, calls: 128000, reverts: 0)
+
+╭------------------+--------------------+-------+---------+----------╮
+| Contract         | Selector           | Calls | Reverts | Discards |
++====================================================================+
+| LiquidityHandler | add                | 11560 | 0       | 0        |
+|------------------+--------------------+-------+---------+----------|
+| LiquidityHandler | advanceTime        | 11675 | 0       | 0        |
+|------------------+--------------------+-------+---------+----------|
+| LiquidityHandler | depositProperty    | 11539 | 0       | 0        |
+|------------------+--------------------+-------+---------+----------|
+| LiquidityHandler | donate             | 11603 | 0       | 0        |
+|------------------+--------------------+-------+---------+----------|
+| LiquidityHandler | mintAnnualProperty | 11596 | 0       | 0        |
+|------------------+--------------------+-------+---------+----------|
+| LiquidityHandler | redeemProperty     | 11483 | 0       | 0        |
+|------------------+--------------------+-------+---------+----------|
+| LiquidityHandler | rejectUnauthorized | 11652 | 0       | 0        |
+|------------------+--------------------+-------+---------+----------|
+| LiquidityHandler | remove             | 11682 | 0       | 0        |
+|------------------+--------------------+-------+---------+----------|
+| LiquidityHandler | revalueProperty    | 11672 | 0       | 0        |
+|------------------+--------------------+-------+---------+----------|
+| LiquidityHandler | roundTrip          | 11666 | 0       | 0        |
+|------------------+--------------------+-------+---------+----------|
+| LiquidityHandler | swap               | 11872 | 0       | 0        |
+╰------------------+--------------------+-------+---------+----------╯
+
+[PASS] test_realLifecycle() (gas: 790732)
+Suite result: ok. 2 passed; 0 failed; 0 skipped; finished in 107.54s (107.54s CPU time)
+
+╭------------------------------------+--------+--------+---------╮
+| Test Suite                         | Passed | Failed | Skipped |
++================================================================+
+| LiquidityOperationsAdversarialTest | 10     | 0      | 0       |
+|------------------------------------+--------+--------+---------|
+| LiquidityPoolAdversarialTest       | 29     | 0      | 0       |
+|------------------------------------+--------+--------+---------|
+| LiquidityInvariantTest             | 2      | 0      | 0       |
+|------------------------------------+--------+--------+---------|
+| LiquidityOperationsTest            | 21     | 0      | 0       |
+|------------------------------------+--------+--------+---------|
+| LiquidityPoolTest                  | 57     | 0      | 0       |
+|------------------------------------+--------+--------+---------|
+| LiquidityRegressionTest            | 25     | 0      | 0       |
+|------------------------------------+--------+--------+---------|
+| TokensTest                         | 10     | 0      | 0       |
+╰------------------------------------+--------+--------+---------╯
+

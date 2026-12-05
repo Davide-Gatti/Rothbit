@@ -1,0 +1,26 @@
+
+> deploy:property:nile
+> node scripts/deploy-property-nile.mjs
+
+Property: inviata 37ff9040e12a3856d1ac33c5aa75d17fb37d19496679a2a54ceb25df826b23a4
+Property: confermata, costo 118.929 TRX
+Pool.addAllowedProperty: inviata ba02ab242813ce7841ed0bb4e83e456ea3326cbfe22fc668c4197aedef30d84b
+Pool.addAllowedProperty: confermata, costo 2.4295 TRX
+Property.setPool: inviata 43d25c95cd330cf55844152abf443d928596da7a3814cc72a37b8206fba365ec
+Property.setPool: confermata, costo 2.642 TRX
+{
+    "address": "TYHKiTLXF9n9yybWGcKSFrSQY2qpe5girg",
+    "config": {
+        "name": "Rothbit Demo Property",
+        "symbol": "RDEMO",
+        "valueUSD": "100000",
+        "valueUnits": "100000000000",
+        "owner": "TYb2sanu4gBP1dfFzSc4Ap5WDSecfxjws1",
+        "recipient": "TYb2sanu4gBP1dfFzSc4Ap5WDSecfxjws1",
+        "demo": true,
+        "pool": "TYeMFa11Pq9YiGU1Er6Xikd7qDRgxr98tD"
+    },
+    "status": "verified",
+    "totalFeeTRX": 124.0005,
+    "balanceTRX": 399.4152
+}

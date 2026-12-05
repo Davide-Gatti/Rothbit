@@ -1,0 +1,77 @@
+No files changed, compilation skipped
+
+Ran 1 test for test/formal/Depletion.t.sol:DepletionFormal
+[PASS] test_fullRedemptionAfterRevaluation() (gas: 11694556)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 1.49ms (905.03µs CPU time)
+
+Ran 3 tests for test/formal/adversarial/TokenFailures.t.sol:TokenFailuresFormal
+[PASS] test_emptyReturn(bool) (runs: 10000, μ: 298041, ~: 298072)
+[PASS] test_reentrantRollback(bool,uint256) (runs: 10000, μ: 400582, ~: 403928)
+[PASS] test_transferRollback(uint256,bool) (runs: 10000, μ: 308847, ~: 326512)
+Suite result: ok. 3 passed; 0 failed; 0 skipped; finished in 3.42s (8.61s CPU time)
+
+Ran 6 tests for test/formal/Tokens.t.sol:TAGFormal
+[PASS] test_linkOnce() (gas: 51327)
+[PASS] test_linkUnauthorized(address) (runs: 10000, μ: 18079, ~: 18079)
+[PASS] test_mintBurnExact(uint256,uint256) (runs: 10000, μ: 106012, ~: 106444)
+[PASS] test_poolPermissions(address,uint256) (runs: 10000, μ: 62801, ~: 62801)
+[PASS] test_supplyOverflowRollback() (gas: 103195)
+[PASS] test_twoStepOwnershipPreservesPool() (gas: 117032)
+Suite result: ok. 6 passed; 0 failed; 0 skipped; finished in 15.91s (47.25s CPU time)
+
+Ran 19 tests for test/formal/Pool.t.sol:PoolFormal
+[PASS] test_conversionDeposit(uint256) (runs: 10000, μ: 214781, ~: 227886)
+[PASS] test_conversionRedeem(uint256,uint256) (runs: 10000, μ: 268594, ~: 277459)
+[PASS] test_depositAfterValuation(uint256,uint256) (runs: 10000, μ: 234263, ~: 256564)
+[PASS] test_donationSeparated(uint256,uint256) (runs: 10000, μ: 271233, ~: 271233)
+[PASS] test_emptyWithdrawalDivisionByZero() (gas: 33837)
+[PASS] test_feeBeforeLiquidity() (gas: 379122)
+[PASS] test_initialLiquidity(uint256,uint256) (runs: 10000, μ: 268306, ~: 268322)
+[PASS] test_initialMinimumRollback(uint256) (runs: 10000, μ: 74994, ~: 74994)
+[PASS] test_initialProductOverflow(uint256,uint256) (runs: 10000, μ: 58120, ~: 58120)
+[PASS] test_redeemAfterValuation(uint256) (runs: 10000, μ: 288737, ~: 310140)
+[PASS] test_redemptionBeyondDeposit(uint256) (runs: 10000, μ: 220166, ~: 220166)
+[PASS] test_redemptionMinimumRollback(uint256) (runs: 10000, μ: 222928, ~: 222928)
+[PASS] test_roundTrip(uint256,uint256,uint256,uint256) (runs: 10000, μ: 454627, ~: 448977)
+[PASS] test_swap(uint256,uint256,uint256,bool) (runs: 10000, μ: 312924, ~: 312905)
+[PASS] test_swapMinimumRollback(uint256,bool) (runs: 10000, μ: 252089, ~: 252109)
+[PASS] test_whitelistUnauthorized(address,address) (runs: 10000, μ: 25369, ~: 25369)
+[PASS] test_whitelistUnauthorizedPreservesBothStates() (gas: 47322)
+[PASS] test_withdrawal(uint256) (runs: 10000, μ: 301832, ~: 301832)
+[PASS] test_zeroOutputSwap() (gas: 264933)
+Suite result: ok. 19 passed; 0 failed; 0 skipped; finished in 72.23s (132.64s CPU time)
+
+Ran 10 tests for test/formal/Tokens.t.sol:PropertyFormal
+[PASS] test_budgetAndValuation(uint256) (runs: 10000, μ: 118326, ~: 118326)
+[PASS] test_excessBudget(uint256) (runs: 10000, μ: 22657, ~: 22657)
+[PASS] test_initialState() (gas: 19878)
+[PASS] test_noCarry(uint256) (runs: 10000, μ: 113802, ~: 113802)
+[PASS] test_noEarlyMint(uint256,uint256) (runs: 10000, μ: 17648, ~: 17648)
+[PASS] test_splitBudget(uint256) (runs: 10000, μ: 127451, ~: 127451)
+[PASS] test_transferAndAllowance(uint256,uint256) (runs: 10000, μ: 75424, ~: 77179)
+[PASS] test_twoStepOwnership() (gas: 952335)
+[PASS] test_unauthorized(address,uint256) (runs: 10000, μ: 26081, ~: 26081)
+[PASS] test_valuationIndependent(uint256) (runs: 10000, μ: 95540, ~: 95358)
+Suite result: ok. 10 passed; 0 failed; 0 skipped; finished in 72.56s (105.85s CPU time)
+
+Ran 2 tests for test/formal/Tokens.t.sol:TAGDeployFormal
+[PASS] test_allowance(uint256,uint256,uint256) (runs: 10000, μ: 11615273, ~: 11616538)
+[PASS] test_initialSupplyAndTransfer(uint256,uint256) (runs: 10000, μ: 11589204, ~: 11589932)
+Suite result: ok. 2 passed; 0 failed; 0 skipped; finished in 76.22s (97.48s CPU time)
+
+╭---------------------+--------+--------+---------╮
+| Test Suite          | Passed | Failed | Skipped |
++=================================================+
+| DepletionFormal     | 1      | 0      | 0       |
+|---------------------+--------+--------+---------|
+| PoolFormal          | 19     | 0      | 0       |
+|---------------------+--------+--------+---------|
+| PropertyFormal      | 10     | 0      | 0       |
+|---------------------+--------+--------+---------|
+| TAGDeployFormal     | 2      | 0      | 0       |
+|---------------------+--------+--------+---------|
+| TAGFormal           | 6      | 0      | 0       |
+|---------------------+--------+--------+---------|
+| TokenFailuresFormal | 3      | 0      | 0       |
+╰---------------------+--------+--------+---------╯
+

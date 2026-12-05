@@ -1,0 +1,1 @@
+timeout --signal=INT --kill-after=30s 3m kontrol prove --match-test PoolFormal.test_swap --match-test PoolFormal.test_depositAfterValuation --workers 2 --max-frontier-parallel 1 --no-fail-fast --step-timeout 60 

@@ -1,0 +1,895 @@
+APRProof: test%formal%DepletionFormal.test_fullRedemptionLeavesUnusableCollateral():1
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 136
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 6m 24s
+Subproofs: 0
+
+APRProof: test%formal%DepletionFormal.test_fullRedemptionLeavesUnusableCollateral():0
+    status: ProofStatus.PENDING
+    admitted: False
+    nodes: 42
+    pending: 1
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 1
+    refuted: 0
+    bounded: 0
+    execution time: 0s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.setUp():10
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 44
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 2m 5s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.setUp():6
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 44
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 2m 5s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.setUp():5
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 44
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 2m 5s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.setUp():2
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 44
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 2m 5s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.setUp():4
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 44
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 2m 5s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.setUp():3
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 44
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 2m 6s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.setUp():8
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 44
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 2m 5s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.setUp():1
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 44
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 2m 10s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.setUp():7
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 44
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 2m 5s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.setUp():9
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 44
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 2m 5s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.setUp():0
+    status: ProofStatus.PENDING
+    admitted: False
+    nodes: 5
+    pending: 1
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 1
+    refuted: 0
+    bounded: 0
+    execution time: 0s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.test_conversionDeposit(uint256):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 132
+    pending: 0
+    failing: 0
+    vacuous: 1
+    stuck: 0
+    terminal: 4
+    refuted: 0
+    bounded: 0
+    execution time: 10m 23s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.test_conversionRedeem(uint256,uint256):0
+    status: ProofStatus.PENDING
+    admitted: False
+    nodes: 196
+    pending: 3
+    failing: 0
+    vacuous: 2
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 0s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.test_depositAfterValuation(uint256,uint256):0
+    status: ProofStatus.PENDING
+    admitted: False
+    nodes: 20
+    pending: 2
+    failing: 0
+    vacuous: 2
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 0s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.test_donationSeparated(uint256,uint256):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 111
+    pending: 0
+    failing: 0
+    vacuous: 1
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 7m 14s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.test_emptyWithdrawalDivisionByZero():0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 11
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 35s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.test_feeBeforeLiquidity():0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 65
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 3m 12s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.test_initialLiquidity(uint256,uint256):0
+    status: ProofStatus.PENDING
+    admitted: False
+    nodes: 427
+    pending: 128
+    failing: 0
+    vacuous: 4
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 0s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.test_initialMinimumRollback(uint256):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 24
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 1m 38s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.test_initialProductOverflow(uint256,uint256):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 23
+    pending: 0
+    failing: 0
+    vacuous: 1
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 1m 33s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.test_redeemAfterValuation(uint256):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 200
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 5
+    refuted: 0
+    bounded: 0
+    execution time: 13m 41s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.test_redemptionBeyondDeposit(uint256):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 76
+    pending: 0
+    failing: 0
+    vacuous: 1
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 4m 25s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.test_redemptionMinimumRollback(uint256):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 74
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 4m 17s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.test_roundTrip(uint256,uint256,uint256,uint256):0
+    status: ProofStatus.PENDING
+    admitted: False
+    nodes: 273
+    pending: 64
+    failing: 0
+    vacuous: 6
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 0s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.test_swap(uint256,uint256,uint256,bool):0
+    status: ProofStatus.PENDING
+    admitted: False
+    nodes: 277
+    pending: 64
+    failing: 0
+    vacuous: 4
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 0s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.test_swapMinimumRollback(uint256,bool):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 85
+    pending: 0
+    failing: 0
+    vacuous: 1
+    stuck: 0
+    terminal: 4
+    refuted: 0
+    bounded: 0
+    execution time: 5m 34s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.test_whitelistUnauthorized(address,address):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 46
+    pending: 0
+    failing: 0
+    vacuous: 1
+    stuck: 0
+    terminal: 8
+    refuted: 0
+    bounded: 0
+    execution time: 3m 6s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.test_withdrawal(uint256):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 113
+    pending: 0
+    failing: 0
+    vacuous: 1
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 7m 42s
+Subproofs: 0
+
+APRProof: test%formal%PoolFormal.test_zeroOutputSwap():0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 88
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 4m 29s
+Subproofs: 0
+
+APRProof: test%formal%PropertyFormal.setUp():3
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 12
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 37s
+Subproofs: 0
+
+APRProof: test%formal%PropertyFormal.setUp():0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 12
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 39s
+Subproofs: 0
+
+APRProof: test%formal%PropertyFormal.setUp():1
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 12
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 39s
+Subproofs: 0
+
+APRProof: test%formal%PropertyFormal.setUp():4
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 12
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 38s
+Subproofs: 0
+
+APRProof: test%formal%PropertyFormal.setUp():2
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 12
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 37s
+Subproofs: 0
+
+APRProof: test%formal%PropertyFormal.setUp():5
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 12
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 37s
+Subproofs: 0
+
+APRProof: test%formal%PropertyFormal.test_budgetAndValuation(uint256):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 24
+    pending: 0
+    failing: 0
+    vacuous: 1
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 1m 25s
+Subproofs: 0
+
+APRProof: test%formal%PropertyFormal.test_excessBudget(uint256):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 14
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 51s
+Subproofs: 0
+
+APRProof: test%formal%PropertyFormal.test_initialState():1
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 14
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 36s
+Subproofs: 0
+
+APRProof: test%formal%PropertyFormal.test_initialState():0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 14
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 36s
+Subproofs: 0
+
+APRProof: test%formal%PropertyFormal.test_noCarry(uint256):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 20
+    pending: 0
+    failing: 0
+    vacuous: 1
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 1m 4s
+Subproofs: 0
+
+APRProof: test%formal%PropertyFormal.test_noEarlyMint(uint256,uint256):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 12
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 48s
+Subproofs: 0
+
+APRProof: test%formal%PropertyFormal.test_splitBudget(uint256):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 27
+    pending: 0
+    failing: 0
+    vacuous: 1
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 1m 36s
+Subproofs: 0
+
+APRProof: test%formal%PropertyFormal.test_transferAndAllowance(uint256,uint256):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 43
+    pending: 0
+    failing: 0
+    vacuous: 1
+    stuck: 0
+    terminal: 4
+    refuted: 0
+    bounded: 0
+    execution time: 2m 27s
+Subproofs: 0
+
+APRProof: test%formal%PropertyFormal.test_twoStepOwnership():0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 22
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 1m 1s
+Subproofs: 0
+
+APRProof: test%formal%PropertyFormal.test_unauthorized(address,uint256):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 36
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 5
+    refuted: 0
+    bounded: 0
+    execution time: 2m 8s
+Subproofs: 0
+
+APRProof: test%formal%PropertyFormal.test_valuationIndependent(uint256):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 13
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 45s
+Subproofs: 0
+
+APRProof: test%formal%TAGDeployFormal.test_allowance(uint256,uint256,uint256):0
+    status: ProofStatus.FAILED
+    admitted: False
+    nodes: 55
+    pending: 3
+    failing: 7
+    vacuous: 2
+    stuck: 0
+    terminal: 8
+    refuted: 0
+    bounded: 0
+    execution time: 0s
+Subproofs: 0
+
+APRProof: test%formal%TAGDeployFormal.test_initialSupplyAndTransfer(uint256,uint256):0
+    status: ProofStatus.FAILED
+    admitted: False
+    nodes: 50
+    pending: 3
+    failing: 7
+    vacuous: 1
+    stuck: 0
+    terminal: 8
+    refuted: 0
+    bounded: 0
+    execution time: 0s
+Subproofs: 0
+
+APRProof: test%formal%TAGFormal.setUp():1
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 21
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 1m 1s
+Subproofs: 0
+
+APRProof: test%formal%TAGFormal.setUp():2
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 21
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 1m 1s
+Subproofs: 0
+
+APRProof: test%formal%TAGFormal.setUp():0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 21
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 1m 1s
+Subproofs: 0
+
+APRProof: test%formal%TAGFormal.test_linkOnce():0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 13
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 38s
+Subproofs: 0
+
+APRProof: test%formal%TAGFormal.test_linkUnauthorized(address):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 31
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 7
+    refuted: 0
+    bounded: 0
+    execution time: 1m 35s
+Subproofs: 0
+
+APRProof: test%formal%TAGFormal.test_mintBurnExact(uint256,uint256):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 33
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 2m 12s
+Subproofs: 0
+
+APRProof: test%formal%TAGFormal.test_poolPermissions(address,uint256):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 79
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 7
+    refuted: 0
+    bounded: 0
+    execution time: 4m 58s
+Subproofs: 0
+
+APRProof: test%formal%TAGFormal.test_supplyOverflowRollback():0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 16
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 50s
+Subproofs: 0
+
+APRProof: test%formal%TAGFormal.test_twoStepOwnershipPreservesPool():0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 27
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 3
+    refuted: 0
+    bounded: 0
+    execution time: 1m 16s
+Subproofs: 0
+
+APRProof: test%formal%adversarial%TokenFailuresFormal.setUp():0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 27
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 1m 12s
+Subproofs: 0
+
+APRProof: test%formal%adversarial%TokenFailuresFormal.setUp():1
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 27
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 1m 17s
+Subproofs: 0
+
+APRProof: test%formal%adversarial%TokenFailuresFormal.test_emptyReturn(bool):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 111
+    pending: 0
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 4
+    refuted: 0
+    bounded: 0
+    execution time: 5m 45s
+Subproofs: 0
+
+APRProof: test%formal%adversarial%TokenFailuresFormal.test_reentrantRollback(bool,uint256):0
+    status: ProofStatus.PENDING
+    admitted: False
+    nodes: 340
+    pending: 10
+    failing: 0
+    vacuous: 0
+    stuck: 0
+    terminal: 2
+    refuted: 0
+    bounded: 0
+    execution time: 0s
+Subproofs: 0
+
+APRProof: test%formal%adversarial%TokenFailuresFormal.test_transferRollback(uint256,bool):0
+    status: ProofStatus.PASSED
+    admitted: False
+    nodes: 283
+    pending: 0
+    failing: 0
+    vacuous: 1
+    stuck: 0
+    terminal: 10
+    refuted: 0
+    bounded: 0
+    execution time: 15m 42s
+Subproofs: 0

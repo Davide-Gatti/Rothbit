@@ -1,0 +1,22 @@
+🏃 Running Kontrol proofs 🏃 
+ Add `--verbose` to `kontrol prove` for more details!
+Selected functions: 
+test%formal%adversarial%TokenFailuresFormal.test_transferRollback(uint256,bool)
+                    test%formal%PoolFormal.test_conversionDeposit(uint256)
+Running setup functions in parallel: 
+test%formal%adversarial%TokenFailuresFormal.setUp()
+                                     test%formal%PoolFormal.setUp()
+⠸ 0:02… Multi-proof Mode (2 workers) Finished 2/2 completed. 2 passed. 0 failed.
+Running test functions in parallel: 
+test%formal%adversarial%TokenFailuresFormal.test_transferRollback(uint256,bool)
+                                    test%formal%PoolFormal.test_conversionDeposi
+t(uint256)
+WARNING 2026-09-20 06:27:32,278 pyk.kcfg.kcfg - Extending KCFG with: vacuous node: 33
+WARNING 2026-09-20 06:27:34,952 pyk.kcfg.kcfg - Extending KCFG with: vacuous node: 50
+⠏ 0:16… Multi-proof Mode (2 workers) Finished 2/2 completed. 2 passed. 0 failed.
+✨ PROOF PASSED ✨ 
+test%formal%adversarial%TokenFailuresFormal.test_transferRollback(uint256,bool):
+0
+⏳ Time: 15m 42s ⏳
+✨ PROOF PASSED ✨ test%formal%PoolFormal.test_conversionDeposit(uint256):0
+⏳ Time: 10m 23s ⏳

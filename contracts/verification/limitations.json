@@ -1,0 +1,12 @@
+{
+  "TAGDeployFormal.test_initialSupplyAndTransfer": {
+    "status": "non supportata",
+    "reason": "Kontrol v1.0.255: nodi falliti sotto computeValidJumpDestsAux con initcode contenente supply simbolica; non un controesempio Solidity confermato.",
+    "source": "https://github.com/runtimeverification/kontrol/blob/0ac55eda300e64ec30300117fe71c02d6db59ab5/src/tests/integration/test_foundry_prove.py#L198"
+  },
+  "TAGDeployFormal.test_allowance": {
+    "status": "non supportata",
+    "reason": "Kontrol v1.0.255: nodi falliti sotto computeValidJumpDestsAux con initcode contenente supply simbolica; non un controesempio Solidity confermato.",
+    "source": "https://github.com/runtimeverification/kontrol/blob/0ac55eda300e64ec30300117fe71c02d6db59ab5/src/tests/integration/test_foundry_prove.py#L198"
+  }
+}

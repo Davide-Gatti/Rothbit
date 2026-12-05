@@ -1,0 +1,1 @@
+timeout --signal=INT --kill-after=30s 20m kontrol prove --match-test PoolFormal.test_whitelistUnauthorized\( --match-test PoolFormal.test_withdrawal\( --workers 2 --max-frontier-parallel 1 --reinit --no-fail-fast --step-timeout 300 

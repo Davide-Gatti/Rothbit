@@ -1,0 +1,50 @@
+{
+    "chainId": 11155111,
+    "network": "sepolia",
+    "category": "ITA03A",
+    "owner": "0x18A3652c82F602bB8073AD34aEf298Ffe8E57a3E",
+    "usdt": "0xd077A400968890Eacc75cdc901F0356c943e4fDb",
+    "tag": "0x2c576091649dc83ea0c62F0e13967ea3b53112fB",
+    "implementation": "0x67417339176986C1D21C82a6187a68b19E8cE74A",
+    "pool": "0xb0a5F23C7C748A973203578bF56543751279dd15",
+    "proxyAdmin": "0x67ed4fa6d2d3fe5aaf65915243a587e07217291d",
+    "deploymentBlock": 11884064,
+    "linkedBlock": 11884066,
+    "verifiedAt": "2026-10-10T10:54:52.005Z",
+    "runtimeHashes": {
+        "TAG": "0x17fcc02c566f7db59bf565d4889eef1c23d97299846c99535039727ab1380f4c",
+        "LiquidityPool": "0x4973276e9034220026ef47960e6a808626b0098a134804f86d4e5d47eca905d1",
+        "TransparentUpgradeableProxy": "0x23528d90b592d685ebde26d7ff72035a5871a2826a170fa1906486a95eff6da7",
+        "ProxyAdmin": "0x098483434b120be2332576082fb59de3c7541cc8fc42381dd9002166afcad38f"
+    },
+    "transactions": [
+        {
+            "name": "TAG",
+            "hash": "0x839cd3122b45509edea944550f12d3c450a4127ca2a8463051531708ce8d623d"
+        },
+        {
+            "name": "LiquidityPool",
+            "hash": "0x91d267042c3de19df0220846401666e61cea958ad19e05a4c5c51694ac3838b0"
+        },
+        {
+            "name": "TransparentUpgradeableProxy",
+            "hash": "0x66d5424664d14a8412762c43cf8260d969a938154a1d258e0a7b33248b43d65d"
+        },
+        {
+            "name": "TAG.setPool",
+            "hash": "0x6ace4072a85024c404a903b17066dadc76c564109822b9181771574b08af3aad"
+        }
+    ],
+    "previousFailedTransaction": "0x017e0f3f61c1713652e0dc2cec9826d41b28d5242ae81f236846ec2e897ea3d7",
+    "verification": {
+        "receipts": true,
+        "runtimeBytecode": true,
+        "tokenLinks": true,
+        "emptyPool": true,
+        "explorerSource": false
+    },
+    "sourceHashes": {
+        "src/Tokens/TAG.sol": "1e9ef658cd826c42656955923a59694057c5e809cb318ab02a7342d1087ad701",
+        "src/liquidityPool.sol": "88f88e0972288f70effcd73f7e5f91282f1b43f51899a36967958998b6d20422"
+    }
+}

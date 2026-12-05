@@ -1,0 +1,228 @@
+usage: kontrol prove [-h] [--verbose] [--debug] [--workers WORKERS]
+                     [-I INCLUDES] [--main-module MAIN_MODULE]
+                     [--syntax-module SYNTAX_MODULE]
+                     [--md-selector MD_SELECTOR] [--depth DEPTH]
+                     [--debug-equations DEBUG_EQUATIONS]
+                     [--fast-check-subsumption] [--direct-subproof-rules]
+                     [--maintenance-rate MAINTENANCE_RATE] [--assume-defined]
+                     [--optimize-kcfg] [--smt-timeout SMT_TIMEOUT]
+                     [--smt-retry-limit SMT_RETRY_LIMIT]
+                     [--smt-tactic SMT_TACTIC] [--no-log-rewrites]
+                     [--log-fail-rewrites]
+                     [--kore-rpc-command KORE_RPC_COMMAND] [--use-booster]
+                     [--no-use-booster] [--port PORT] [--lemmas LEMMAS]
+                     [--haskell-log-entries HASKELL_LOG_ENTRIES]
+                     [--haskell-log-dir HASKELL_LOG_DIR]
+                     [--booster-only-simplify] [--bug-report BUG_REPORT]
+                     [--break-every-step] [--break-on-jumpi] [--break-on-jump]
+                     [--break-on-calls] [--no-break-on-calls]
+                     [--break-on-storage] [--break-on-basic-blocks]
+                     [--symbolic-immutables] [--max-depth MAX_DEPTH]
+                     [--max-iterations MAX_ITERATIONS] [--failure-information]
+                     [--no-failure-information] [--auto-abstract-gas]
+                     [--counterexample-information]
+                     [--no-counterexample-information] [--fail-fast]
+                     [--force-sequential] [--no-fail-fast]
+                     [--foundry-project-root FOUNDRY_ROOT]
+                     [--enum-constraints]
+                     [--schedule {DEFAULT,FRONTIER,HOMESTEAD,TANGERINE_WHISTLE,SPURIOUS_DRAGON,BYZANTIUM,CONSTANTINOPLE,PETERSBURG,ISTANBUL,BERLIN,LONDON,MERGE,SHANGHAI,CANCUN,PRAGUE}]
+                     [--chainid CHAINID] [--mode {NORMAL,VMTESTS}] [--no-gas]
+                     [--config-file CONFIG_FILE]
+                     [--config-profile CONFIG_PROFILE] [--match-test TESTS]
+                     [--reinit] [--setup-version SETUP_VERSION]
+                     [--max-frontier-parallel MAX_FRONTIER_PARALLEL]
+                     [--bmc-depth BMC_DEPTH] [--run-constructor] [--use-gas]
+                     [--config-type {ConfigType.TEST_CONFIG,ConfigType.SUMMARY_CONFIG}]
+                     [--hide-status-bar] [--break-on-cheatcodes]
+                     [--init-node-from-diff RECORDED_DIFF_STATE_PATH]
+                     [--init-node-from-dump RECORDED_DUMP_STATE_PATH]
+                     [--include-summary INCLUDE_SUMMARIES]
+                     [--with-non-general-state] [--xml-test-report]
+                     [--xml-test-report-name XML_TEST_REPORT_NAME] [--cse]
+                     [--hevm] [--minimize-proofs] [--remove-old-proofs]
+                     [--optimize-performance OPTIMIZE_PERFORMANCE]
+                     [--no-stack-checks] [--extra-module EXTRA_MODULE]
+                     [--symbolic-caller] [--generate-counterexample]
+                     [--step-timeout STEP_TIMEOUT]
+
+options:
+  -h, --help            show this help message and exit
+  --verbose, -v         Verbose output.
+  --debug               Debug output.
+  --workers WORKERS, -j WORKERS
+                        Number of processes to run in parallel.
+  -I INCLUDES           Directories to lookup K definitions in.
+  --main-module MAIN_MODULE
+                        Name of the main module.
+  --syntax-module SYNTAX_MODULE
+                        Name of the syntax module.
+  --md-selector MD_SELECTOR
+                        Code selector expression to use when reading markdown.
+  --depth DEPTH         Maximum depth to execute to.
+  --debug-equations DEBUG_EQUATIONS
+                        Comma-separated list of equations to debug.
+  --fast-check-subsumption
+                        Use fast-check on k-cell to determine subsumption
+                        (experimental).
+  --direct-subproof-rules
+                        For passing subproofs, construct lemmas directly from
+                        initial to target state.
+  --maintenance-rate MAINTENANCE_RATE
+                        The number of proof iterations performed between two
+                        writes to disk and status bar updates. Note that
+                        setting to >1 may result in work being discarded if
+                        proof is interrupted.
+  --assume-defined      Use the implication check of the Booster
+                        (experimental).
+  --optimize-kcfg       Optimize the constructed KCFG on-the-fly.
+  --smt-timeout SMT_TIMEOUT
+                        Timeout in ms to use for SMT queries.
+  --smt-retry-limit SMT_RETRY_LIMIT
+                        Number of times to retry SMT queries with scaling
+                        timeouts.
+  --smt-tactic SMT_TACTIC
+                        Z3 tactic to use when checking satisfiability.
+                        Example: (check-sat-using smt)
+  --no-log-rewrites     Do not log traces of any simplification and rewrite
+                        rule application.
+  --log-fail-rewrites   Log traces of all simplification and rewrite rule
+                        applications.
+  --kore-rpc-command KORE_RPC_COMMAND
+                        Custom command to start RPC server.
+  --use-booster         Use the booster RPC server instead of kore-rpc
+                        (default).
+  --no-use-booster      Do not use the booster RPC server instead of kore-rpc.
+  --port PORT           Use existing RPC server on named port.
+  --lemmas LEMMAS       File and extra module to include for verification
+                        (which must import the KONTROL-MAIN module).Format is
+                        <file>:<module name>.
+  --haskell-log-entries HASKELL_LOG_ENTRIES
+                        Comma-separated Haskell-backend log entries to capture
+                        per request (e.g. Abort,Simplify,Rewrite); defaults to
+                        the curated pyk set when omitted.
+  --haskell-log-dir HASKELL_LOG_DIR
+                        Capture per-request Haskell-backend log bundles, one
+                        <request-id>.jsonl file per RPC, under this directory.
+  --booster-only-simplify
+                        Skip the Kore simplification pass after Booster;
+                        assume_defined still uses Kore for #Ceil evaluation.
+  --bug-report BUG_REPORT
+                        Generate bug report with given name
+  --break-every-step    Store a node for every EVM opcode step (expensive).
+  --break-on-jumpi      Store a node for every EVM jumpi opcode.
+  --break-on-jump       Store a node for every EVM jump opcode.
+  --break-on-calls      Store a node for every EVM call made.
+  --no-break-on-calls   Do not store a node for every EVM call made (default).
+  --break-on-storage    Store a node for every EVM SSTORE/SLOAD made.
+  --break-on-basic-blocks
+                        Store a node for every EVM basic block (implies
+                        --break-on-calls).
+  --symbolic-immutables
+                        Enable support for symbolic immutable variables in
+                        Solidity code.
+  --max-depth MAX_DEPTH
+                        Maximum number of K steps before the state is saved in
+                        a new node in the CFG. Branching will cause this to
+                        happen earlier.
+  --max-iterations MAX_ITERATIONS
+                        Number of times to expand the next pending node in the
+                        CFG.
+  --failure-information
+                        Show failure summary for all failing tests (default).
+  --no-failure-information
+                        Do not show failure summary for failing tests.
+  --auto-abstract-gas   Automatically extract gas cell when infinite gas is
+                        enabled.
+  --counterexample-information
+                        Show models for failing nodes (default).
+  --no-counterexample-information
+                        Do not show models for failing nodes.
+  --fail-fast           Stop execution on other branches if a failing node is
+                        detected (default).
+  --force-sequential    Use sequential, single-threaded proof loop.
+  --no-fail-fast        Continue execution on other branches if a failing node
+                        is detected.
+  --foundry-project-root FOUNDRY_ROOT
+                        Path to Foundry project root directory.
+  --enum-constraints    Add constraints for enum function arguments and
+                        storage slots.
+  --schedule {DEFAULT,FRONTIER,HOMESTEAD,TANGERINE_WHISTLE,SPURIOUS_DRAGON,BYZANTIUM,CONSTANTINOPLE,PETERSBURG,ISTANBUL,BERLIN,LONDON,MERGE,SHANGHAI,CANCUN,PRAGUE}
+                        schedule to use for execution [DEFAULT|FRONTIER|HOMEST
+                        EAD|TANGERINE_WHISTLE|SPURIOUS_DRAGON|BYZANTIUM|CONSTA
+                        NTINOPLE|PETERSBURG|ISTANBUL|BERLIN|LONDON|MERGE|SHANG
+                        HAI|CANCUN|PRAGUE].
+  --chainid CHAINID     chain ID to use for execution.
+  --mode {NORMAL,VMTESTS}
+                        execution mode to use [{'|'.join(modes)}].
+  --no-gas              omit gas cost computations.
+  --config-file CONFIG_FILE
+                        Path to Pyk config file.
+  --config-profile CONFIG_PROFILE
+                        Config profile to be used.
+  --match-test TESTS, --mt TESTS
+                        Specify contract function(s) to test using a regular
+                        expression. This will match functions based on their
+                        full signature, e.g.,
+                        'ERC20Test.testTransfer(address,uint256)'. This option
+                        can be used multiple times to add more functions to
+                        test.
+  --reinit              Reinitialize CFGs even if they already exist.
+  --setup-version SETUP_VERSION
+                        Instead of reinitializing the test setup together with
+                        the test proof, select the setup version to be reused
+                        during the proof.
+  --max-frontier-parallel MAX_FRONTIER_PARALLEL
+                        Maximum worker threads to use on a single proof to
+                        explore separate branches in parallel.
+  --bmc-depth BMC_DEPTH
+                        Enables bounded model checking. Specifies the maximum
+                        depth to unroll all loops to.
+  --run-constructor     Include the contract constructor in the test
+                        execution.
+  --use-gas             Enables gas computation in KEVM.
+  --config-type {ConfigType.TEST_CONFIG,ConfigType.SUMMARY_CONFIG}
+                        Config type
+  --hide-status-bar     Disables the proof status bar.
+  --break-on-cheatcodes
+                        Break on all Foundry rules.
+  --init-node-from-diff RECORDED_DIFF_STATE_PATH
+                        Path to JSON file produced by
+                        vm.stopAndReturnStateDiff.
+  --init-node-from-dump RECORDED_DUMP_STATE_PATH
+                        Path to JSON file produced by vm.dumpState.
+  --include-summary INCLUDE_SUMMARIES
+                        Specify a summary to include as a lemma.
+  --with-non-general-state
+                        Flag used by Simbolik to initialise the state of a non
+                        test function as if it was a test function.
+  --xml-test-report     Generate a JUnit XML report
+  --xml-test-report-name XML_TEST_REPORT_NAME
+                        Specify the filename for the JUnit XML report
+  --cse                 Use Compositional Symbolic Execution
+  --hevm                Use hevm success predicate instead of foundry to
+                        determine if a test is passing
+  --minimize-proofs     Minimize obtained KCFGs
+  --remove-old-proofs   Remove all outdated KCFGs.
+  --optimize-performance OPTIMIZE_PERFORMANCE
+                        Optimize performance for proof execution. Takes the
+                        number of parallel threads to be used. Will overwrite
+                        other settings of 'assume-defined', 'log-success-
+                        rewrites', 'max-frontier-parallel', 'maintenance-
+                        rate', 'smt-timeout', 'smt-retry-limit', 'max-depth',
+                        'max-iterations', and 'no-stack-checks'.
+  --no-stack-checks     Optimize KEVM execution by removing stack
+                        overflow/underflow checks. Assumes running Solidity-
+                        compiled bytecode cannot result in a stack
+                        overflow/underflow.
+  --extra-module EXTRA_MODULE
+                        Deprecated alias for --lemmas.
+  --symbolic-caller     Make the caller ('msg.sender' and 'tx.origin')
+                        symbolic.
+  --generate-counterexample
+                        Generate a Solidity test contract with concrete
+                        counterexample values when proofs fail.
+  --step-timeout STEP_TIMEOUT
+                        Per-step wall-clock budget in whole seconds; on
+                        timeout the backend request is interrupted and the
+                        execution depth is halved before retrying. Disabled by
+                        default.

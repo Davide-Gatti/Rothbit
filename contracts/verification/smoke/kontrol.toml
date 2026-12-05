@@ -1,0 +1,5 @@
+[prove]
+workers = 1
+max-frontier-parallel = 1
+schedule = "PRAGUE"
+smt-timeout = 10000

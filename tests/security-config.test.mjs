@@ -30,13 +30,14 @@ test('Expo app config pins the isolated Android development identity and securit
   assert.equal(expo.runtimeVersion, undefined)
 })
 
-test('Expo CNG builds only arm64 with the WDK minimum Android SDK', async () => {
+test('Expo CNG builds arm64 and x86_64 with the WDK minimum Android SDK', async () => {
   const { expo } = JSON.parse(await readFile(appConfigPath, 'utf8'))
   const buildProperties = expo.plugins.find(plugin => Array.isArray(plugin) && plugin[0] === 'expo-build-properties')
 
   assert.ok(buildProperties)
   assert.equal(buildProperties[1].android.minSdkVersion, 29)
-  assert.deepEqual(buildProperties[1].android.buildArchs, ['arm64-v8a'])
+  assert.equal(buildProperties[1].android.useLegacyPackaging, true)
+  assert.deepEqual(buildProperties[1].android.buildArchs, ['arm64-v8a', 'x86_64'])
   assert.ok(expo.plugins.includes('expo-dev-client'))
 
   const gitignore = await readFile(gitignorePath, 'utf8')
@@ -71,15 +72,12 @@ test('Expo SDK 57 native modules are direct and overridden across WDK dependenci
   assert.match(packageJson.dependencies['expo-build-properties'], /^~57\./)
   assert.match(packageJson.dependencies['expo-crypto'], /^~57\./)
   assert.match(packageJson.dependencies['expo-local-authentication'], /^~57\./)
-  const coreOverrides = packageJson.overrides['@tetherto/wdk-react-native-core']
-  const storageOverrides = coreOverrides['@tetherto/wdk-react-native-secure-storage']
-  assert.equal(coreOverrides['expo-crypto'], '$expo-crypto')
-  assert.equal(storageOverrides['expo-crypto'], '$expo-crypto')
-  assert.equal(storageOverrides['expo-local-authentication'], '$expo-local-authentication')
+  assert.equal(packageJson.overrides['expo-crypto'], '$expo-crypto')
+  assert.equal(packageJson.overrides['expo-local-authentication'], '$expo-local-authentication')
   assert.equal(packageJson.dependencies['expo-updates'], undefined)
   assert.deepEqual(
     packageJson.expo.doctor.reactNativeDirectoryCheck.exclude,
-    ['react-native-fs']
+    []
   )
 })
 
@@ -89,11 +87,11 @@ test('Rothbit uses the official WDK React Native provider as its only boundary',
   assert.match(provider, /import \{[\s\S]*WdkAppProvider,[\s\S]*useAccount/)
   assert.match(provider, /<WdkAppProvider/)
   assert.match(provider, /bundle=\{\{ bundle \}\}/)
-  assert.match(provider, /wdkConfigs=\{wdkConfigs\}/)
+  assert.match(provider, /wdkConfigs=\{configuration\.wdkConfigs\}/)
   assert.match(provider, /clearSensitiveDataOnBackground/)
-  assert.match(provider, /useAccount<WalletAccountRgbLightning>/)
-  assert.match(provider, /RNFS\.DocumentDirectoryPath/)
-  assert.doesNotMatch(provider, /new WalletManagerRgbLightning|initWDK|react-native-keychain/)
+  assert.match(provider, /useAccount<BitcoinAccount>/)
+  assert.match(provider, /useAccount<WalletAccountEvmErc4337>/)
+  assert.doesNotMatch(provider, /new WalletManager|initWDK|react-native-keychain/)
 })
 
 test('the app boundary does not configure remote wallet-state backup', async () => {
@@ -116,24 +114,13 @@ test('the Rothbit wallet hook restores application operations through WDK', asyn
   const walletHook = await readFile(walletHookPath, 'utf8')
 
   assert.match(walletHook, /useWalletManager\(\)/)
-  assert.match(walletHook, /useRgbLightningAccount\(accountIndex\)/)
-  assert.match(walletHook, /account\.extension\(\)/)
+  assert.match(walletHook, /useBitcoinAccount\(accountIndex\)/)
+  assert.match(walletHook, /useEthereumAccount\(accountIndex\)/)
+  assert.match(walletHook, /bitcoinAccount\.extension\(\)/)
+  assert.match(walletHook, /ethereumAccount\.extension\(\)/)
+  assert.match(walletHook, /createWalletOperations/)
 
-  for (const operation of [
-    'createNewWallet',
-    'restoreWalletFromSeed',
-    'unlockWallet',
-    'unlockNode',
-    'showAddress',
-    'showBitcoinBalance',
-    'showBalance',
-    'createRgbReceiveInvoice',
-    'rgbTx'
-  ]) {
-    assert.match(walletHook, new RegExp(`const ${operation} =`))
-  }
-
-  assert.doesNotMatch(walletHook, /new WalletManagerRgbLightning|react-native-keychain/)
+  assert.doesNotMatch(walletHook, /new WalletManager|react-native-keychain/)
 })
 
 test('security documentation matches the WDK provider architecture', async () => {
@@ -142,8 +129,8 @@ test('security documentation matches the WDK provider architecture', async () =>
   assert.match(security, /WdkAppProvider`, bundle BareKit e hook ufficiali/)
   assert.match(security, /@tetherto\/wdk-react-native-secure-storage/)
   assert.match(security, /runtime\/useRothbitWallet\.ts/)
-  assert.match(security, /non ricostruisce il precedente `dataDir`/i)
-  assert.match(security, /requireBiometrics: false/)
+  assert.match(security, /copia\nlegacy viene rimossa solo dopo il commit/)
+  assert.match(security, /vincola crittograficamente l'accesso a biometria forte/)
   assert.match(security, /fondi reali/)
   assert.doesNotMatch(security, /com\.rothbit\.wallet\.seed|initWDK|disposeWallet/)
 })

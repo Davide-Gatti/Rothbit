@@ -6,3 +6,11 @@ android/
 .wdk-bundle/
 *.tsbuildinfo
 npm-debug.log*
+.env*
+!.env*.example
+
+# Il modulo di custodia è sorgente versionato, non un progetto Android generato.
+!modules/rothbit-custody/android/
+!modules/rothbit-custody/android/**
+modules/rothbit-custody/android/build/
+modules/rothbit-custody/android/.cxx/

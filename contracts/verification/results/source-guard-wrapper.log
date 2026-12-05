@@ -1,0 +1,2 @@
+Proof inputs changed since build: src/Tokens/Property.sol
+Preserve historical evidence, then run build and all --reinit.

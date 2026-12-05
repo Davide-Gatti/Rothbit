@@ -1,0 +1,22 @@
+🏃 Running Kontrol proofs 🏃 
+ Add `--verbose` to `kontrol prove` for more details!
+Selected functions: 
+test%formal%PoolFormal.test_conversionRedeem(uint256,uint256)
+                    test%formal%adversarial%TokenFailuresFormal.test_reentrantRo
+llback(bool,uint256)
+Running setup functions in parallel: test%formal%PoolFormal.setUp()
+                                     test%formal%adversarial%TokenFailuresFormal
+.setUp()
+⠴ 0:00… Multi-proof Mode (2 workers) Finished 2/2 completed. 2 passed. 0 failed.
+Running test functions in parallel: 
+test%formal%PoolFormal.test_conversionRedeem(uint256,uint256)
+                                    test%formal%adversarial%TokenFailuresFormal.
+test_reentrantRollback(bool,uint256)
+⠇ 0:20… Multi-proof Mode (2 workers) Finished 2/2 completed. 2 passed. 0 failed.
+✨ PROOF PASSED ✨ 
+test%formal%PoolFormal.test_conversionRedeem(uint256,uint256):0
+⏳ Time: 7m 53s ⏳
+✨ PROOF PASSED ✨ 
+test%formal%adversarial%TokenFailuresFormal.test_reentrantRollback(bool,uint256)
+:0
+⏳ Time: 19m 26s ⏳

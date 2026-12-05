@@ -1,0 +1,19 @@
+🏃 Running Kontrol proofs 🏃 
+ Add `--verbose` to `kontrol prove` for more details!
+Selected functions: 
+test%formal%PoolFormal.test_whitelistUnauthorized(address,address)
+                    test%formal%PoolFormal.test_withdrawal(uint256)
+Running setup functions in parallel: test%formal%PoolFormal.setUp()
+test%formal%PoolFor… PASSED: 44 nodes: 0 pending|1 passed|0 failing|0 vacuous|0…
+Running test functions in parallel: 
+test%formal%PoolFormal.test_whitelistUnauthorized(address,address)
+                                    test%formal%PoolFormal.test_withdrawal(uint2
+56)
+WARNING 2026-09-20 08:36:15,285 pyk.kcfg.kcfg - Extending KCFG with: vacuous node: 51
+WARNING 2026-09-20 08:38:38,730 pyk.kcfg.kcfg - Extending KCFG with: vacuous node: 95
+⠋ 0:08… Multi-proof Mode (2 workers) Finished 2/2 completed. 2 passed. 0 failed.
+✨ PROOF PASSED ✨ 
+test%formal%PoolFormal.test_whitelistUnauthorized(address,address):0
+⏳ Time: 3m 6s ⏳
+✨ PROOF PASSED ✨ test%formal%PoolFormal.test_withdrawal(uint256):0
+⏳ Time: 7m 42s ⏳

@@ -1,0 +1,9 @@
+{
+  "name": "@rothbit/wdk-tron-gasfree",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.cjs",
+  "dependencies": {
+    "@tetherto/wdk-wallet-tron-gasfree": "1.0.0-beta.10"
+  }
+}

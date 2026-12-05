@@ -1,0 +1,18 @@
+🏃 Running Kontrol proofs 🏃 
+ Add `--verbose` to `kontrol prove` for more details!
+Selected functions: 
+test%formal%PoolFormal.test_donationSeparated(uint256,uint256)
+                    test%formal%PoolFormal.test_emptyWithdrawalDivisionByZero()
+Running setup functions in parallel: test%formal%PoolFormal.setUp()
+test%formal%PoolFor… PASSED: 44 nodes: 0 pending|1 passed|0 failing|0 vacuous|0…
+Running test functions in parallel: 
+test%formal%PoolFormal.test_donationSeparated(uint256,uint256)
+                                    test%formal%PoolFormal.test_emptyWithdrawalD
+ivisionByZero()
+WARNING 2026-09-20 07:05:57,615 pyk.kcfg.kcfg - Extending KCFG with: vacuous node: 51
+⠹ 0:07… Multi-proof Mode (2 workers) Finished 2/2 completed. 2 passed. 0 failed.
+✨ PROOF PASSED ✨ 
+test%formal%PoolFormal.test_donationSeparated(uint256,uint256):0
+⏳ Time: 7m 14s ⏳
+✨ PROOF PASSED ✨ test%formal%PoolFormal.test_emptyWithdrawalDivisionByZero():0
+⏳ Time: 35s ⏳

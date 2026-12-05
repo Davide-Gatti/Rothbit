@@ -1,0 +1,7 @@
+{
+  "name": "@rothbit/wdk-moonpay",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.cjs",
+  "dependencies": { "@tetherto/wdk-protocol-fiat-moonpay": "1.0.0-beta.3", "bitcoinjs-lib": "7.0.1" }
+}
