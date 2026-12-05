@@ -41,7 +41,7 @@ test('Expo CNG builds arm64 and x86_64 with the WDK minimum Android SDK', async 
   assert.ok(expo.plugins.includes('expo-dev-client'))
 
   const gitignore = await readFile(gitignorePath, 'utf8')
-  assert.match(gitignore, /^android\/$/m)
+  assert.match(gitignore, /^\/android\/$/m)
 })
 
 test('Expo uses a standard development-client entrypoint without Router', async () => {

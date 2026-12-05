@@ -1,7 +1,7 @@
 node_modules/
 node_modules.partial-bare-install/
 .expo/
-android/
+/android/
 .wdk/
 .wdk-bundle/
 *.tsbuildinfo
@@ -9,8 +9,30 @@ npm-debug.log*
 .env*
 !.env*.example
 
-# Il modulo di custodia è sorgente versionato, non un progetto Android generato.
-!modules/rothbit-custody/android/
-!modules/rothbit-custody/android/**
-modules/rothbit-custody/android/build/
-modules/rothbit-custody/android/.cxx/
+# Impostazioni locali dell’editor.
+.vscode/
+
+# Prodotti di compilazione dei moduli Android.
+/modules/*/android/build/
+/modules/*/android/.cxx/
+/modules/*/android/.gradle/
+
+# File ausiliari LaTeX.
+/legal/*.aux
+/legal/*.log
+/legal/*.out
+
+# Immagini sorgente conservate localmente.
+/frontend/images/b-ai-gold.png
+/frontend/images/b-ai.png
+/frontend/images/b-btc-gold.png
+/frontend/images/b-btc.png
+/frontend/images/b-defi-gold.png
+/frontend/images/b-defi.png
+/frontend/images/b-tokenization-gold.png
+/frontend/images/b-tokenization.png
+/frontend/images/buy.png
+/frontend/images/land.png
+/frontend/images/receive.png
+/frontend/images/send.png
+/frontend/images/tron.png

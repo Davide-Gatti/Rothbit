@@ -1,3 +1,5 @@
+/out/
+/cache/
 /out-formal/
 /cache-formal/
 /verification/runs/
@@ -15,4 +17,5 @@
 /out-upgrades-tron/
 /cache-upgrades-tron/
 /.deploy/
-/cache/DeploySepoliaCategory.s.sol/
+/kore-rpc-booster.tar.gz
+/verification/smoke/kore-rpc-booster.tar.gz
