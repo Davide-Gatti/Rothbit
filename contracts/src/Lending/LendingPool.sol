@@ -271,6 +271,11 @@ contract LendingPool is LendingAccounting {
 
 
     /// @notice Rimborsa una posizione sotto health factor 1 e trasferisce quote di garanzia al liquidatore.
+    /// @param _user Indirizzo del debitore la cui posizione viene liquidata.
+    /// @param _debtAsset Indirizzo del token (TAG o USDT) che il liquidatore paga per rimborsare il debito.
+    /// @param _collateralAsset Indirizzo del token (TAG o USDT) di cui il liquidatore riceve quote di garanzia.
+    /// @param _maxRepay Importo massimo da pagare in unità minime del token di debito (100 USDT = 100_000_000).
+    /// @param _minCollateralShares Minimo di quote interne da ricevere. Se il minimo non è raggiunto, la liquidazione si annulla.
     function liquidate(
 
         address _user,
