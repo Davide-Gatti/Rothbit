@@ -1,5 +1,5 @@
-# Diritti d’autore su atto_destinazione.pdf
+# Licenza di atto_destinazione.pdf
 
-Tutti i diritti riservati ai rispettivi titolari.
+Il documento [atto_destinazione.pdf](atto_destinazione.pdf) è distribuito con licenza [Creative Commons Attribuzione – Non commerciale – Non opere derivate 4.0 Internazionale (CC BY-NC-ND 4.0)](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.it).
 
-Qualsiasi utilizzo commerciale del documento, anche parziale, richiede la preventiva autorizzazione scritta del titolare dei diritti. La riserva comprende la riproduzione, la distribuzione, l’adattamento e l’inclusione del testo in prodotti, servizi o modelli contrattuali offerti a clienti.
+La licenza si applica esclusivamente a questo documento.
