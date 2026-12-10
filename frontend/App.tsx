@@ -8,7 +8,7 @@ import {
 } from '../runtime/RothbitWdkProvider'
 import { RothbitWalletScreen } from './RothbitWalletScreen'
 import { WalletOnboardingProvider } from './WalletOnboarding'
-import { localEthereumPools, sepoliaITA03A } from '../runtime/ethereumDeployments'
+import { localEthereumPools } from '../runtime/ethereumDeployments'
 
 
 
@@ -31,7 +31,6 @@ const sepoliaWalletConfig: RothbitWalletConfig = {
   ...localWalletConfig,
   ...(localWalletConfig.ethereum ? { ethereum: {
     ...localWalletConfig.ethereum,
-    usdtAddress: sepoliaITA03A.usdt,
     pools: localEthereumPools('testnet')
   } } : {})
 }

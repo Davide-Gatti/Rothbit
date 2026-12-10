@@ -1,5 +1,4 @@
 import { Interface, id } from 'ethers'
-import { liquidityPosition, liquidityValue, type LiquiditySnapshot } from './liquidity'
 import { isValidEthereumAddress, ethereumAddressParameter } from '../frontend/ethereumAddress'
 import { ratio, add, formatRatio, type Ratio, type SummaryStatus } from '../frontend/walletSummary'
 import type { RealEstatePortfolio } from '../frontend/realEstate'
@@ -9,9 +8,9 @@ import type { EthereumPool, WalletNetwork } from './walletConfig'
 export type PropertyDiscovery = { addresses: string[]; block?: number; scannedBlock?: number; pageSize?: number; pending?: boolean }
 export type PropertySnapshot = { address: string; tag: string; balance: bigint; supply: bigint; value: bigint; decimals: number; block: number }
 export type FundSnapshot = PropertySnapshot & { pool: string }
-export type PropertyPortfolioState = { liquidities?: LiquiditySnapshot[]; liquidityReady?: boolean; liquidityAt?: number; snapshots?: PropertySnapshot[]; funds?: FundSnapshot[]; valueUsd?: Ratio; status: SummaryStatus; timestamp?: number; pending?: boolean }
+export type PropertyPortfolioState = { snapshots?: PropertySnapshot[]; funds?: FundSnapshot[]; valueUsd?: Ratio; status: SummaryStatus; timestamp?: number; pending?: boolean }
 export const EMPTY_PROPERTY_PORTFOLIO: RealEstatePortfolio = {
-    'my-properties': [], 'real-estate-funds': [], 'liquidity-mining': []
+    'my-properties': [], 'real-estate-funds': []
 }
 
 
@@ -77,55 +76,9 @@ export function realEstateValueUsd(snapshots: PropertySnapshot[], funds: FundSna
 }
 
 
-export function withLiquidityPortfolio(property: PropertyPortfolioState, liquidity: { snapshots: LiquiditySnapshot[]; ready: boolean; timestamp?: number }): PropertyPortfolioState {
-    let value = property.valueUsd
-    let funds = property.funds
-    let snapshots = property.snapshots
-    try {
-        snapshots = property.snapshots?.map(item => {
-            const pool = liquidity.snapshots.find(pool => pool.category === item.tag)
-            if (!pool) return item
-            const aligned = pool.properties?.find(aligned => aligned.address.toLowerCase() === item.address.toLowerCase())
-            if (!aligned) throw new Error('Allineamento dei saldi immobiliari in corso')
-            if (value) {
-                const previous = propertyValueUsd(item)
-                value = add(add(value, ratio(-previous.numerator, previous.denominator)), propertyValueUsd(aligned))
-            }
-            return aligned
-        })
-        // Fondi liberi e quota LP usano lo stesso blocco, anche prima della finalizzazione.
-        funds = property.funds?.map(fund => {
-            const snapshot = liquidity.snapshots.find(item => item.pool.toLowerCase() === fund.pool.toLowerCase() &&
-                item.tag.toLowerCase() === fund.address.toLowerCase() && item.category === fund.tag)
-            if (!snapshot) return fund
-            const updated = { ...fund, balance: snapshot.balanceTAG, supply: snapshot.tagSupply, value: snapshot.tagValue, block: snapshot.block }
-            if (value) {
-                const previous = fundValueUsd(fund)
-                value = add(add(value, ratio(-previous.numerator, previous.denominator)), fundValueUsd(updated))
-            }
-            return updated
-        })
-        if (value) value = liquidity.snapshots.reduce((total, item) => {
-            const position = liquidityPosition(item)
-            return add(total, liquidityValue(item, position.usdt, position.tag))
-        }, value)
-    } catch { return { ...property, valueUsd: undefined, status: 'stale', liquidities: liquidity.snapshots } }
-    return { ...property, funds, snapshots, liquidities: liquidity.snapshots, liquidityReady: liquidity.ready, liquidityAt: liquidity.timestamp, valueUsd: value,
-        status: property.status === 'ready' && liquidity.ready ? 'ready' : value ? 'stale' : 'unavailable',
-        timestamp: property.timestamp && liquidity.timestamp ? Math.min(property.timestamp, liquidity.timestamp) : property.timestamp }
-}
-
-
 export function propertyPortfolio(state: PropertyPortfolioState, euroPerUsd?: Ratio, notice = ''): RealEstatePortfolio {
 
-    return { ...EMPTY_PROPERTY_PORTFOLIO, 'liquidity-mining': (state.liquidities ?? []).filter(item => item.shares > 0n).map(item => {
-        const position = liquidityPosition(item), value = liquidityValue(item, position.usdt, position.tag)
-        const euro = propertyEuro(value, euroPerUsd)
-        return { id: item.pool, baseToken: 'USDT', propertyToken: item.category, initialValueUsd: 0,
-            currentValueUsd: Number(value.numerator) / Number(value.denominator),
-            valueText: euro ? `${formatRatio(euro)} EUR` : '— EUR', notice,
-            positionText: `${position.usdt / 1000000n},${(position.usdt % 1000000n).toString().padStart(6, '0')} USDT + ${position.tag / 1000000n},${(position.tag % 1000000n).toString().padStart(6, '0')} ${item.category}` }
-    }), 'my-properties': (state.snapshots ?? []).filter(snapshot => snapshot.balance > 0n).map(snapshot => {
+    return { ...EMPTY_PROPERTY_PORTFOLIO, 'my-properties': (state.snapshots ?? []).filter(snapshot => snapshot.balance > 0n).map(snapshot => {
         const usd = propertyValueUsd(snapshot)
         const euro = propertyEuro(usd, euroPerUsd)
         return { id: snapshot.address, address: snapshot.address, code: snapshot.tag,

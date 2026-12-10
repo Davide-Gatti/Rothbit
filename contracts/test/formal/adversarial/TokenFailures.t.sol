@@ -4,7 +4,7 @@ pragma solidity ^0.8.31;
 import {deployPool} from "../../helpers/PoolProxy.sol";
 import {Test} from "forge-std/Test.sol";
 import {LiquidityToken} from "../../adversarial/liquidityOperations.t.sol";
-import {LiquidityPool} from "../../../src/liquidityPool.sol";
+import {LiquidityPool} from "../../../verification/legacy/liquidityPool.sol";
 
 /// @dev Modelli malevoli preesistenti, separati dalle prove con token reali.
 contract TokenFailuresFormal is Test {

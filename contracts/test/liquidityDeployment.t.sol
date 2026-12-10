@@ -2,8 +2,8 @@
 pragma solidity ^0.8.31;
 
 import {Test} from "forge-std/Test.sol";
-import {DeployLiquidityPool} from "../script/DeployLiquidityPool.s.sol";
-import {LiquidityPool} from "../src/liquidityPool.sol";
+import {DeployLiquidityPool} from "../verification/legacy/DeployLiquidityPool.s.sol";
+import {LiquidityPool} from "../verification/legacy/liquidityPool.sol";
 import {Property} from "../src/Tokens/Property.sol";
 import {TAG} from "../src/Tokens/TAG.sol";
 import {poolAdmin} from "./helpers/PoolProxy.sol";

@@ -6,7 +6,7 @@ import {IPropertyMintCall} from "./helpers/PropertyMintCall.sol";
 import {RealTokens} from "./helpers/RealTokens.sol";
 import {deployPool, poolAdmin} from "./helpers/PoolProxy.sol";
 import {LiquidityPoolV2} from "./helpers/LiquidityPoolV2.sol";
-import {LiquidityPool} from "../src/liquidityPool.sol";
+import {LiquidityPool} from "../verification/legacy/liquidityPool.sol";
 import {FakeSwapToken} from "./adversarial/liquidityPool.t.sol";
 import {TransparentUpgradeableProxy, ITransparentUpgradeableProxy} from "@openzeppelin/contracts/proxy/transparent/TransparentUpgradeableProxy.sol";
 import {ProxyAdmin} from "@openzeppelin/contracts/proxy/transparent/ProxyAdmin.sol";

@@ -3,7 +3,7 @@ pragma solidity ^0.8.31;
 
 import {Test} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {LiquidityPool} from "../src/liquidityPool.sol";
+import {LiquidityPool} from "../verification/legacy/liquidityPool.sol";
 
 
 contract LiquiditySepoliaForkTest is Test {

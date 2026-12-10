@@ -40,12 +40,6 @@ export function useWalletSummary(realEstate: PropertyPortfolioState, accountInde
     }, [identity])
     const calculate = (summary: WalletSummary) => {
         const property = current.current.realEstate
-        const liquidity = property.liquidities?.find(item => item.account.toLowerCase() === current.current.wallet.ethereumAccount.address?.toLowerCase() &&
-            item.usdt.toLowerCase() === summary.usdt.token?.toLowerCase())
-        if (liquidity) {
-            summary = { ...summary, usdt: { ...summary.usdt, quantity: liquidity.balanceUSDT, balanceAt: property.liquidityAt,
-                balanceStatus: property.liquidityReady ? 'ready' : 'stale' } }
-        }
         const euro = propertyEuro(property.valueUsd, summary.usdt.quote?.price)
         const status = property.status === 'ready' && euro &&
             (property.valueUsd?.numerator === 0n || summary.usdt.quoteStatus === 'ready') ? 'ready'

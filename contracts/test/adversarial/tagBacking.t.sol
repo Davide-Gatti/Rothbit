@@ -5,7 +5,7 @@ import {deployPool} from "../helpers/PoolProxy.sol";
 
 import {Test} from "forge-std/Test.sol";
 import {TAG} from "../../src/Tokens/TAG.sol";
-import {LiquidityPool} from "../../src/liquidityPool.sol";
+import {LiquidityPool} from "../../verification/legacy/liquidityPool.sol";
 import {LiquidityToken} from "./liquidityOperations.t.sol";
 
 contract TAGBackingAdversarialTest is Test {

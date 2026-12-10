@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.31;
 
-import {LiquidityPool} from "../../src/liquidityPool.sol";
+import {LiquidityPool} from "../../verification/legacy/liquidityPool.sol";
 import {ERC1967Utils} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Utils.sol";
 
 

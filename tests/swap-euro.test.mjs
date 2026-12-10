@@ -37,6 +37,6 @@ test('all pairs render one stable euro row under each amount, using existing mar
     assert.match(screen, /swapEuroValue: \{\s*minHeight: 20/)
     assert.match(screen, /summary.bitcoin.quote\?\.price/)
     assert.match(screen, /summary.xaut.quote\?\.price/)
-    assert.match(screen, /swapFundSnapshot\?\.tagSupply/)
+    assert.match(screen, /externalMarketPair \|\| swapNeedsRealEstateType \? null/)
     assert.match(screen, /propertyConversionRoute \? swapEstimatedEuro \?\? null/)
 })

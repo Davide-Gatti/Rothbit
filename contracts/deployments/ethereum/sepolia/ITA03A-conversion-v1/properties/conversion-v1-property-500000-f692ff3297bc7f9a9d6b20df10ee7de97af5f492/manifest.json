@@ -1,0 +1,46 @@
+{
+    "chainId": 11155111,
+    "category": "ITA03A",
+    "name": "Rothbit Demo Property",
+    "symbol": "RDEMO",
+    "owner": "0x18A3652c82F602bB8073AD34aEf298Ffe8E57a3E",
+    "recipient": "0xF692ff3297BC7f9a9D6b20Df10EE7dE97af5F492",
+    "valueUSD": "500000",
+    "valueUnits": "500000000000",
+    "pool": "0x6f4de692A7375dc14D12BA636bE567a6F93844a2",
+    "address": "0x138fEFEa7Ad3393987b4898aa5aE0F10357e178f",
+    "initialSupplyUnits": "21000000000000",
+    "fixedSupply": true,
+    "creationHash": "0xbf942d0e9e7120089a9988106ae04d9550ee1a02bc9aebcc726bc6d36d95a960",
+    "runtimeHash": "0x61a8196cf25f0eb8070cc34cc03e6e03a7c133976dddee9de0d0adc1d7c918bf",
+    "sourceHash": "c8712d9a77139fb7db052b2bf379f4524e5c76b3a0cba307faa707b241a48706",
+    "deploymentBlock": 12310335,
+    "linkedBlock": 12310339,
+    "verifiedAt": "2026-12-10T17:32:28.804Z",
+    "transactions": [
+        {
+            "name": "Property",
+            "hash": "0xe2600fed3318f0a268550535035c0c937c160d5f81a4d944763acb7fbdd68a6b",
+            "blockNumber": 12310335
+        },
+        {
+            "name": "Pool.addAllowedProperty",
+            "hash": "0xc46b55aac03e4dbeb75fc42fd97c172d05cda84ddeb5f6a46642159e3f02d0c5",
+            "blockNumber": 12310337
+        },
+        {
+            "name": "Property.setPool",
+            "hash": "0xfed5cda91f79773bd9f8660b8fcbb24ba41cbb6f2ca79a09122e984cf288a273",
+            "blockNumber": 12310339
+        }
+    ],
+    "verification": {
+        "receipts": true,
+        "runtimeBytecode": true,
+        "recipientBalance": true,
+        "value": true,
+        "issuanceLimits": true,
+        "poolLink": true,
+        "explorerSource": false
+    }
+}

@@ -20,15 +20,3 @@ export function estimateSwap(value: string, from: keyof typeof SWAP_EUR_PRICES, 
   if (!Number.isFinite(result) || amount <= 0) return null
   return to === 'real-estate' ? formatEur(result) : formatToken(result)
 }
-export function liquidityValues(value: string, source: 'usdt' | 'rothbit') {
-  const amount = Number(value.replace(/\./g, ''))
-  if (!/^\d+(?:\.\d{3})*$/.test(value) || !Number.isFinite(amount)) {
-    return { usdt: '', realEstate: '', total: formatEur(0) }
-  }
-  const eur = source === 'usdt' ? usdToEur(amount) : amount
-  return {
-    usdt: source === 'usdt' ? value : formatToken(eurToUsd(eur)),
-    realEstate: source === 'rothbit' ? value : formatEur(eur),
-    total: formatEur(eur * 2)
-  }
-}

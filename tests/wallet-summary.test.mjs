@@ -274,7 +274,7 @@ async function summaryHarness(saved = new Map(), withProperty = false) {
     const automaticUrl = await moduleUrl('../frontend/automaticBalance.ts')
     const tronUrl = await moduleUrl('../frontend/ethereumAddress.ts', { ethers: import.meta.resolve('ethers') })
     const configUrl = await moduleUrl('../runtime/walletConfig.ts', { '../frontend/ethereumAddress': tronUrl })
-    const propertyUrl = await moduleUrl('../runtime/propertyPortfolio.ts', { ethers: import.meta.resolve('ethers'), '../frontend/ethereumAddress': tronUrl, '../frontend/walletSummary': summaryUrl, './liquidity': await typescriptUrl(new URL('../runtime/liquidity.ts', import.meta.url)) })
+    const propertyUrl = await moduleUrl('../runtime/propertyPortfolio.ts', { ethers: import.meta.resolve('ethers'), '../frontend/ethereumAddress': tronUrl, '../frontend/walletSummary': summaryUrl })
     const marketUrl = await moduleUrl('../runtime/summaryMarket.ts', { '../frontend/walletSummary': summaryUrl })
     const propertyReaderUrl = url(`export { mergePropertySnapshots, propertiesValueUsd, realEstateValueUsd, restorePropertyDiscovery, propertyDiscoveryKey } from ${JSON.stringify(propertyUrl)};
         import { ratio } from ${JSON.stringify(summaryUrl)};
@@ -986,27 +986,6 @@ test('converting a direct Property holding to TAG preserves its value in the com
         assert.equal(host.result.total.status, 'stale')
         assert.equal(host.result.total.notice, 'saldo non aggiornato, attendi qualche minuto')
         assert.deepEqual(host.result.total.value, before)
-    } finally { host.close() }
-})
-
-
-test('free USDT and the LP valuation use the same liquidity snapshot rather than different polling blocks', async () => {
-    const host = await summaryHarness()
-    try {
-        await host.flush()
-        const liquidity = { pool: '0x' + '3'.repeat(40), tag: '0x' + '4'.repeat(40), usdt: address,
-            account: host.wallet.ethereumAccount.address, category: 'ITA03A', block: 100,
-            shares: 100n, totalLiquidity: 100n, reserveUSDT: 100000000n, reserveTAG: 100000000n,
-            tagSupply: 1000000000n, tagValue: 1000000000n, balanceUSDT: 900000000n }
-        await host.change(() => { host.property = { valueUsd: model.ratio(200n), status: 'ready', timestamp: Date.now(),
-            liquidities: [liquidity], liquidityReady: true, liquidityAt: Date.now(), snapshots: [], funds: [] } })
-        assert.equal(host.result.usdt.quantity, 900000000n)
-        await host.advance(15000)
-        assert.equal(host.result.usdt.quantity, 900000000n, 'An independent WDK balance poll cannot mix another block into the LP total')
-        assert.equal(host.result.realEstate.portfolio['liquidity-mining'].length, 1)
-        await host.change(() => { host.property.liquidityReady = false; host.property.status = 'stale' })
-        assert.equal(host.result.usdt.balanceStatus, 'stale')
-        assert.equal(host.result.total.status, 'stale')
     } finally { host.close() }
 })
 

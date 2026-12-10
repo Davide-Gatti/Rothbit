@@ -8,7 +8,7 @@ import {deployPool} from "./helpers/PoolProxy.sol";
 import {RealTokens} from "./helpers/RealTokens.sol";
 import {Property} from "../src/Tokens/Property.sol";
 import {TAG as TAGToken} from "../src/Tokens/TAG.sol";
-import {LiquidityPool} from "../src/liquidityPool.sol";
+import {LiquidityPool} from "../verification/legacy/liquidityPool.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 contract PropertyValuationTest is RealTokens {
@@ -77,7 +77,7 @@ contract PropertyValuationTest is RealTokens {
         pool.updatePropertyValue(address(property), 1);
         vm.expectRevert("Caller must be pool");
         property.updateValue(1);
-        vm.expectRevert("Property address must not be zero");
+        vm.expectRevert("Property must be contract");
         pool.updatePropertyValue(address(0), 1);
         vm.expectRevert("Property not allowed");
         pool.updatePropertyValue(address(quote), 1);

@@ -62,13 +62,14 @@ La funzione `initialize` configura una sola volta:
 
 - gli indirizzi di USDT e TAG;
 - il proprietario del contratto;
-- i parametri di rischio TAG e USDT, in quest'ordine.
+- i parametri di rischio TAG e USDT, in quest'ordine;
+- il feed TAG/USD e la durata massima di validità del prezzo.
 
 Controlla che i token siano contratti diversi e abbiano entrambi 6 decimali. Verifica anche il collegamento fra TAG e pool immobiliare e la corrispondenza esatta della categoria, distinguendo maiuscole e minuscole.
 
 Il contratto è pensato per un **proxy**, cioè un indirizzo che conserva i dati e usa il codice di un'implementazione aggiornabile. L'inizializzazione deve avvenire insieme alla creazione del proxy. Il costruttore blocca l'inizializzazione diretta dell'implementazione.
 
-I parametri non hanno funzioni per modificarli normalmente. Tuttavia, chi controlla il `ProxyAdmin` può aggiornare il codice: questo potere va distinto dal ruolo di proprietario della pool.
+I parametri di rischio sono fissati all’inizializzazione. Il proprietario della pool può sostituire il feed e impostare la validità dei prezzi. Tuttavia, chi controlla il `ProxyAdmin` può aggiornare il codice: questo potere va distinto dal ruolo di proprietario della pool.
 
 ## 6 Depositare con lend
 
@@ -227,9 +228,9 @@ Gli interessi aumentano `lent` e `borrowed` insieme. Quando il debitore paga, `b
 
 ## 16 Da dove arrivano valori e percentuali
 
-USDT viene valutato dal codice sempre 1 USD. TAG viene valutato usando `getValue()` diviso per la sua quantità totale, `totalSupply()`. È un valore contabile: non viene letto il prezzo di scambio della pool immobiliare o di un mercato.
+USDT viene valutato sempre 1 USD. Per TAG, il lending usa il prezzo TAG/USD pubblicato nell’oracolo. Se il prezzo pubblicato scende, la garanzia in TAG può valere meno e una posizione può diventare liquidabile.
 
-Se il valore contabile TAG scende, anche la garanzia TAG può valere meno. Il calcolo fisso USDT non protegge da una perdita del suo valore di mercato. Se valore o quantità totale TAG sono invalidi, le valutazioni con esposizione TAG falliscono; depositi, rimborsi e coperture del deficit non richiedono quella valutazione.
+Il prezzo manuale è valido per 48 ore. Alla scadenza, le operazioni che richiedono il prezzo TAG riprendono dopo una nuova pubblicazione. Depositi, rimborsi, copertura dei deficit e prelievi senza debito possono proseguire secondo le regole della pool.
 
 Le percentuali sono in **basis point**: 100 = 1%, 5.000 = 50%, 10.000 = 100%.
 

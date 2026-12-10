@@ -6,7 +6,7 @@ import {deployPool} from "./helpers/PoolProxy.sol";
 import {RealTokens} from "./helpers/RealTokens.sol";
 import {Property} from "../src/Tokens/Property.sol";
 import {TAG as TAGToken} from "../src/Tokens/TAG.sol";
-import {LiquidityPool} from "../src/liquidityPool.sol";
+import {LiquidityPool} from "../verification/legacy/liquidityPool.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {Vm} from "forge-std/Vm.sol";

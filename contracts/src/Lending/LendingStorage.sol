@@ -47,11 +47,15 @@ abstract contract LendingStorage is OwnableUpgradeable, ReentrancyGuard {
     address public USDT;
     address public TAG;
     string public poolTAG;
+
     mapping(address => uint) internal interestRemainder;
     mapping(address => RiskConfig) public risk;
     mapping(address => Reserve) internal reserves;
     mapping(address => mapping(address => uint)) public userLendShares;
     mapping(address => mapping(address => uint)) public userDebtShares;
+    
+    address public tagPriceFeed;
+    uint public tagPriceMaxAge;
 
 
 
@@ -67,4 +71,5 @@ abstract contract LendingStorage is OwnableUpgradeable, ReentrancyGuard {
     event DeficitWrittenOff(address indexed asset, uint amount);
     event ResidualCollateralSeized(address indexed user, address indexed asset, uint shares);
     event ResidualCollateralBurned(address indexed asset, uint shares);
+    event TagPriceFeedUpdated(address indexed previousFeed, address indexed feed, uint maxAge);
 }

@@ -6,7 +6,8 @@ import { loadTypescript } from './helpers/load-typescript.mjs'
 
 
 const model = await loadTypescript(new URL('../runtime/propertyConversion.ts', import.meta.url))
-const { sepoliaITA03A: deployed } = await loadTypescript(new URL('../runtime/ethereumDeployments.ts', import.meta.url))
+const { sepoliaConversionDeployments } = await loadTypescript(new URL('../runtime/ethereumDeployments.ts', import.meta.url))
+const deployed = { ...sepoliaConversionDeployments[0], usdt: '0xd077A400968890Eacc75cdc901F0356c943e4fDb' }
 const property = '0x9C2A46E7eD767C7bb6f7A5fF59a1F044B9f4210f'
 const account = '0xF692ff3297BC7f9a9D6b20Df10EE7dE97af5F492'
 const hash = '0x' + 'a'.repeat(64), transactionHash = '0x' + 'b'.repeat(64)
@@ -43,8 +44,8 @@ function fixture(journal = new Map(), direction) {
                 const event = model.conversionAbi.encodeEventLog(model.conversionAbi.getEvent(direction === 'tag-to-property'
                     ? 'TAGConvertedToProperty' : 'PropertyConvertedToTAG'), direction === 'tag-to-property'
                     ? [settings.event.user ?? account, settings.event.property ?? property, settings.event.tagAmount ?? 100000000n,
-                        settings.event.propertyAmount ?? 3992000000n, settings.event.feeTAG ?? 200000n]
-                    : [account, property, 4000000000n, 100000000n, 0n])
+                        settings.event.propertyAmount ?? 4000000000n]
+                    : [account, property, 4000000000n, 100000000n])
                 return { hash, transactionHash, finality: settings.status, success: settings.success,
                     receipt: { logs: [{ ...event, address: settings.event.pool ?? deployed.pool }] } }
             }
@@ -62,9 +63,9 @@ function fixture(journal = new Map(), direction) {
 
 test('ABI calldata matches the deployed artifacts and the batch authorizes only the requested amount', async () => {
 
-    const artifact = JSON.parse(await readFile(new URL('../contracts/deployments/ethereum/sepolia/ITA03A/artifacts/LiquidityPool.json', import.meta.url)))
+    const artifact = JSON.parse(await readFile(new URL('../contracts/deployments/ethereum/sepolia/ITA03A-conversion-v1/artifacts/PropertyConversionPool.json', import.meta.url)))
     const abi = new Interface(artifact.abi)
-    const calls = model.conversionCalls(initialState, 4000000000n)
+    const calls = model.conversionCalls(initialState, 4000000000n, 100000000n)
     assert.equal(calls.length, 2)
     assert.deepEqual(calls.map(call => call.to), [property, deployed.pool])
     assert.ok(calls.every(call => call.value === 0n))
@@ -72,8 +73,8 @@ test('ABI calldata matches the deployed artifacts and the batch authorizes only 
     assert.equal(model.conversionAbi.parseTransaction(calls[0]).args[1], 4000000000n)
     const converted = abi.parseTransaction(calls[1])
     assert.equal(converted.name, 'propertyToTAG')
-    assert.deepEqual([...converted.args], [property, 4000000000n])
-    assert.equal(model.conversionCalls({ ...initialState, allowance: 4000000000n }, 4000000000n).length, 1)
+    assert.deepEqual([...converted.args], [property, 4000000000n, 100000000n])
+    assert.equal(model.conversionCalls({ ...initialState, allowance: 4000000000n }, 4000000000n, 100000000n).length, 1)
 })
 
 
@@ -87,9 +88,9 @@ test('EUR conversion, bootstrap and subsequent deposits use exact integers and c
     assert.deepEqual(first.euro, { numerator: 90n, denominator: 1n })
     assert.equal(first.maximum, 45000000n)
     const later = model.estimatePropertyConversion({ ...initialState, tagSupply: 100000000n, tagValue: 100000000n, deposited: 4000000000n }, '90', price)
-    assert.equal(later.netTAG, 99800000n)
-    assert.equal(later.feeTAG, 200000n)
-    assert.deepEqual(later.euro, { numerator: 4491n, denominator: 50n })
+    assert.equal(later.netTAG, 100000000n)
+    assert.equal(later.feeTAG, 0n)
+    assert.deepEqual(later.euro, { numerator: 90n, denominator: 1n })
     const huge = 900719925474099312345n
     const exact = model.estimatePropertyConversion({ ...initialState, supply: huge, balance: huge, value: huge }, '0,01', { numerator: 1n, denominator: 1n })
     assert.equal(exact.propertyAmount, 10000n)
@@ -293,29 +294,27 @@ test('one confirmation requires a canonical receipt on the balance provider, wit
 
 
 
-test('TAG redemption uses the deployed ABI, approves only the fee and protects the Property output', async () => {
+test('TAG redemption uses the deployed ABI, needs no TAG approval and protects the Property output', async () => {
 
     const app = fixture(new Map(), 'tag-to-property')
     const quote = await app.controller.prepare()
     assert.equal(quote.tagAmount, 100000000n)
-    assert.equal(quote.feeTAG, 200000n)
-    assert.equal(quote.propertyAmount, 3992000000n)
-    assert.deepEqual(quote.euro, { numerator: 4491n, denominator: 50n })
+    assert.equal(quote.feeTAG, 0n)
+    assert.equal(quote.propertyAmount, 4000000000n)
+    assert.deepEqual(quote.euro, { numerator: 90n, denominator: 1n })
     assert.equal(app.calls.filter(call => call[0] === 'send').length, 0)
-    const artifact = JSON.parse(await readFile(new URL('../contracts/deployments/ethereum/sepolia/ITA03A/artifacts/LiquidityPool.json', import.meta.url)))
+    const artifact = JSON.parse(await readFile(new URL('../contracts/deployments/ethereum/sepolia/ITA03A-conversion-v1/artifacts/PropertyConversionPool.json', import.meta.url)))
     const abi = new Interface(artifact.abi)
     const calls = app.calls.find(call => call[0] === 'quote')[1]
-    assert.deepEqual(calls.map(call => call.to), [deployed.tag, deployed.pool])
+    assert.deepEqual(calls.map(call => call.to), [deployed.pool])
     assert.ok(calls.every(call => call.value === 0n))
-    const tagArtifact = JSON.parse(await readFile(new URL('../contracts/deployments/ethereum/sepolia/ITA03A/artifacts/TAG.json', import.meta.url)))
-    assert.deepEqual([...new Interface(tagArtifact.abi).parseTransaction(calls[0]).args], [deployed.pool, 200000n])
-    assert.equal(abi.parseTransaction(calls[1]).name, 'TAGtoProperty')
-    assert.deepEqual([...abi.parseTransaction(calls[1]).args], [property, 100000000n, 3992000000n])
+    assert.equal(abi.parseTransaction(calls[0]).name, 'TAGtoProperty')
+    assert.deepEqual([...abi.parseTransaction(calls[0]).args], [property, 100000000n, 4000000000n])
     assert.equal(model.tagConversionCalls({ ...app.settings.state, allowance: 200000n }, quote.tagAmount, quote.propertyAmount).length, 1)
     const saved = await app.controller.submit(quote)
     assert.equal(saved.direction, 'tag-to-property')
     assert.equal(saved.tagAmount, '100000000')
-    assert.equal(saved.feeTAG, '200000')
+    assert.equal(saved.feeTAG, '0')
     assert.equal(app.calls.find(call => call[0] === 'send')[2], quote.maxFee)
 })
 
@@ -326,7 +325,7 @@ test('redemption estimates reject insufficient TAG, unavailable collateral and r
     const state = app.settings.state, price = app.settings.price
     assert.equal(model.estimateTAGConversion(state, '90', price).maximum, 9000n)
     for (const update of [{ balance: 99999999n }, { tagSupply: 0n }, { tagValue: 0n }, { supply: 0n },
-        { value: 0n }, { deposited: 3991999999n }, { poolPropertyBalance: 3991999999n },
+        { value: 0n }, { deposited: 3999999999n }, { poolPropertyBalance: 3999999999n },
         { poolPropertyBalance: undefined }, { allowance: -1n }, { deposited: state.supply + 1n }]) {
         assert.throws(() => model.estimateTAGConversion({ ...state, ...update }, '90', price))
     }
@@ -335,7 +334,7 @@ test('redemption estimates reject insufficient TAG, unavailable collateral and r
     const huge = 900719925474099312345n
     const large = { ...state, supply: huge, value: huge, balance: huge, tagSupply: huge, tagValue: huge,
         deposited: huge, poolPropertyBalance: huge }
-    assert.equal(model.estimateTAGConversion(large, '90', { numerator: 1n, denominator: 1n }).propertyAmount, 89820000n)
+    assert.equal(model.estimateTAGConversion(large, '90', { numerator: 1n, denominator: 1n }).propertyAmount, 90000000n)
 })
 
 
@@ -352,7 +351,7 @@ test('the last fee-free redemption releases the recorded collateral including it
 })
 
 
-test('redemption RPC pins TAG balance and allowance and the pool Property balance to the same block', async () => {
+test('redemption RPC pins TAG balance and the pool Property balance to the same block', async () => {
 
     const app = fixture(new Map(), 'tag-to-property')
     const rpc = rpcNode({ state: app.settings.state })
@@ -360,7 +359,7 @@ test('redemption RPC pins TAG balance and allowance and the pool Property balanc
     assert.deepEqual(state, app.settings.state)
     const calls = rpc.calls.filter(call => call.method === 'eth_call').map(call => ({ ...call.params[0], parsed: model.conversionAbi.parseTransaction(call.params[0]) }))
     assert.ok(calls.some(call => call.to === deployed.tag && call.parsed.name === 'balanceOf' && call.parsed.args[0] === account))
-    assert.ok(calls.some(call => call.to === deployed.tag && call.parsed.name === 'allowance'))
+    assert.ok(!calls.some(call => call.to === deployed.tag && call.parsed.name === 'allowance'))
     assert.ok(calls.some(call => call.to === property && call.parsed.name === 'balanceOf' && call.parsed.args[0] === deployed.pool))
     assert.equal(rpc.calls.some(call => call.method === 'eth_getLogs'), false)
 })
@@ -370,7 +369,7 @@ test('redemption requires a fresh quote, the verified source fund and sufficient
 
     for (const change of [app => { app.settings.now += 60000 }, app => { app.settings.fee++ },
         app => { app.settings.feeBalance = 0n }, app => { app.settings.state.poolPropertyBalance-- },
-        app => { app.settings.state.allowance = 200000n }, app => { app.settings.direction = 'property-to-tag' }]) {
+        app => { app.settings.direction = 'property-to-tag' }]) {
         const app = fixture(new Map(), 'tag-to-property')
         const quote = await app.controller.prepare()
         change(app)
@@ -398,18 +397,18 @@ test('redemption survives reopening and confirms only the matching event in a ca
     assert.equal((await reopened.refresh()).status, 'pending')
     app.settings.included = true
     for (const event of [{ pool: property }, { user: property }, { property: account }, { tagAmount: 99999999n },
-        { feeTAG: 0n }, { propertyAmount: 3991999999n }]) {
+        { propertyAmount: 3999999999n }]) {
         app.settings.event = event
         const result = await reopened.refresh()
         assert.equal(result.status, 'pending')
         assert.equal(result.receivedProperty, undefined)
     }
-    app.settings.event = { propertyAmount: 3992000001n }
+    app.settings.event = { propertyAmount: 4000000001n }
     const confirmed = await reopened.refresh()
     assert.equal(confirmed.status, 'confirmed')
-    assert.equal(confirmed.receivedProperty, '3992000001')
+    assert.equal(confirmed.receivedProperty, '4000000001')
     assert.equal(confirmed.receivedTAG, undefined)
-    assert.equal(app.create().saved().receivedProperty, '3992000001')
+    assert.equal(app.create().saved().receivedProperty, '4000000001')
     reopened.reset()
     assert.equal(reopened.saved(), null)
     assert.equal(app.calls.filter(call => call[0] === 'send').length, 1)

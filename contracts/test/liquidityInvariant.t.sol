@@ -10,7 +10,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {RealTokens} from "./helpers/RealTokens.sol";
 import {Property} from "../src/Tokens/Property.sol";
 import {TAG as TAGToken} from "../src/Tokens/TAG.sol";
-import {LiquidityPool} from "../src/liquidityPool.sol";
+import {LiquidityPool} from "../verification/legacy/liquidityPool.sol";
 import {poolAdmin} from "./helpers/PoolProxy.sol";
 import {LiquidityPoolV2} from "./helpers/LiquidityPoolV2.sol";
 import {ITransparentUpgradeableProxy} from "@openzeppelin/contracts/proxy/transparent/TransparentUpgradeableProxy.sol";

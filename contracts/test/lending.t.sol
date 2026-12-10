@@ -6,6 +6,7 @@ import {poolAdmin} from "./helpers/PoolProxy.sol";
 
 import {RealTokens} from "./helpers/RealTokens.sol";
 import {LendingPool} from "../src/Lending/LendingPool.sol";
+import {TagPriceFeed} from "../src/Lending/TagPriceFeed.sol";
 import {LendingStorage} from "../src/Lending/LendingStorage.sol";
 import {TransparentUpgradeableProxy} from "@openzeppelin/contracts/proxy/transparent/TransparentUpgradeableProxy.sol";
 
@@ -15,13 +16,35 @@ contract LendingV2 is LendingPool {
     function version() external pure returns(uint) { return 2; }
 }
 
+contract FixedTagPriceFeed {
+
+    uint8 public immutable decimals;
+    int256 private immutable price;
+    uint private immutable updatedAt;
+
+    constructor(uint8 _decimals, int256 _price, uint _updatedAt) {
+
+        decimals = _decimals;
+        price = _price;
+        updatedAt = _updatedAt;
+    }
+
+    function latestRoundData() external view returns(uint80, int256, uint, uint, uint80) {
+
+        return (1, price, updatedAt, updatedAt, 1);
+    }
+}
+
+
 contract LendingTest is RealTokens {
     LendingPool internal lending;
+    TagPriceFeed internal feed;
 
     function setUp() public {
         deployTokens();
+        feed = new TagPriceFeed(address(this), "ITA03A / USD", 1e8);
         LendingStorage.RiskConfig memory config = LendingStorage.RiskConfig(5000, 7000, 500, 10000, 200, 8000, 400, 5000);
-        lending = LendingPool(address(new TransparentUpgradeableProxy(address(new LendingPool()), address(this), abi.encodeCall(LendingPool.initialize, (address(quote), address(tag), address(this), config, config)))));
+        lending = LendingPool(address(new TransparentUpgradeableProxy(address(new LendingPool()), address(this), abi.encodeCall(LendingPool.initialize, (address(quote), address(tag), address(this), config, config, address(feed), 48 hours)))));
         vm.startPrank(alice);
         quote.approve(address(lending), type(uint).max);
         tag.approve(address(lending), type(uint).max);
@@ -76,12 +99,12 @@ contract LendingTest is RealTokens {
     function testLiquidationTransfersShares() public {
         open(false);
         vm.warp(block.timestamp + 365 days);
-        pool.updatePropertyValue(address(backing), backing.getValue() / 2);
+        feed.setPrice(0.5e8);
         (,, uint health) = lending.accountData(bob);
         assertLt(health, 1e18);
         vm.prank(alice);
         lending.liquidate(bob, address(quote), address(tag), 100e6, 1);
-        assertGt(lending.depositBalance(alice, address(tag)), 200e6);
+        assertEq(lending.depositBalance(alice, address(tag)), 210e6);
         assertLt(lending.debtBalance(bob, address(quote)), 400e6);
     }
 
@@ -105,7 +128,7 @@ contract LendingTest is RealTokens {
     function testDeficitAndCover() public {
         open(false);
         vm.warp(block.timestamp + 10 * 365 days);
-        pool.updatePropertyValue(address(backing), backing.getValue() / 2);
+        feed.setPrice(0.5e8);
         vm.prank(alice);
         lending.liquidate(bob, address(quote), address(tag), type(uint).max, 1);
         uint deficit = lending.getReserve(address(quote)).deficit;
@@ -132,9 +155,9 @@ contract LendingTest is RealTokens {
         LendingStorage.RiskConfig memory config = LendingStorage.RiskConfig(5000, 7000, 500, 10000, 200, 8000, 400, 5000);
         LendingPool implementation = new LendingPool();
         vm.expectRevert();
-        implementation.initialize(address(quote), address(tag), address(this), config, config);
+        implementation.initialize(address(quote), address(tag), address(this), config, config, address(feed), 48 hours);
         vm.expectRevert();
-        lending.initialize(address(quote), address(tag), address(this), config, config);
+        lending.initialize(address(quote), address(tag), address(this), config, config, address(feed), 48 hours);
     }
 
     function testFuzzAccounting(uint96 input) public {
@@ -154,6 +177,8 @@ contract LendingTest is RealTokens {
         assertEq(lending.userLendShares(bob, address(tag)), shares);
         assertEq(lending.debtBalance(bob, address(quote)), 400e6);
         assertEq(lending.TAG(), address(tag));
+        assertEq(lending.tagPriceFeed(), address(feed));
+        assertEq(lending.tagPriceMaxAge(), 48 hours);
     }
 
     function testTransferFailureRollsBack() public {
@@ -170,10 +195,134 @@ contract LendingTest is RealTokens {
         vm.prank(alice);
         lending.borrow(address(tag), 500e6);
         vm.warp(block.timestamp + 365 days);
-        pool.updatePropertyValue(address(backing), backing.getValue() / 2);
+        feed.setPrice(0.5e8);
         vm.prank(alice);
         lending.liquidate(bob, address(quote), address(tag), 350e6, 1);
         assertGt(lending.depositBalance(alice, address(tag)), 500e6);
     }
 
+
+
+
+    function testBackingRevaluationDoesNotChangeHealth() public {
+
+        vm.warp(block.timestamp + 365 days);
+        feed.setPrice(1e8);
+        open(false);
+        (,, uint previousHealth) = lending.accountData(bob);
+
+        pool.updatePropertyValue(address(backing), backing.getValue() / 2);
+        (,, uint health) = lending.accountData(bob);
+
+        assertEq(health, previousHealth);
+    }
+
+
+    function testLiquidationWithTAGDebt() public {
+
+        open(true);
+        feed.setPrice(2e8);
+
+        vm.prank(alice);
+        lending.liquidate(bob, address(tag), address(quote), 100e6, 210e6);
+
+        assertEq(lending.depositBalance(alice, address(quote)), 210e6);
+        assertEq(lending.debtBalance(bob, address(tag)), 300e6);
+    }
+
+
+    function testManualFeedRoundsAndPublisher() public {
+
+        TagPriceFeed ownedByAlice = new TagPriceFeed(alice, "ITA03A / USD", 1e8);
+        uint firstUpdate = block.timestamp;
+        assertEq(ownedByAlice.decimals(), 8);
+        assertEq(ownedByAlice.description(), "ITA03A / USD");
+        assertEq(ownedByAlice.version(), 1);
+
+        vm.expectRevert();
+        ownedByAlice.setPrice(2e8);
+        vm.expectRevert(bytes("No data present"));
+        ownedByAlice.getRoundData(2);
+
+        vm.warp(firstUpdate + 1);
+        vm.startPrank(alice);
+        vm.expectRevert(bytes("Invalid TAG price"));
+        ownedByAlice.setPrice(0);
+        ownedByAlice.setPrice(0.82e8);
+        vm.stopPrank();
+
+        (uint80 roundId, int256 price, uint startedAt, uint updatedAt, uint80 answerRound) = ownedByAlice.latestRoundData();
+        assertEq(roundId, 2);
+        assertEq(price, 0.82e8);
+        assertEq(startedAt, block.timestamp);
+        assertEq(updatedAt, block.timestamp);
+        assertEq(answerRound, roundId);
+
+        (, price,, updatedAt,) = ownedByAlice.getRoundData(1);
+        assertEq(price, 1e8);
+        assertEq(updatedAt, firstUpdate);
+    }
+
+
+    function testStalePriceBlocksValuationUntilRefreshed() public {
+
+        open(false);
+        vm.warp(block.timestamp + 48 hours);
+        lending.accountData(bob);
+
+        vm.warp(block.timestamp + 1);
+        vm.expectRevert(bytes("Stale TAG price"));
+        lending.accountData(bob);
+        vm.expectRevert(bytes("Stale TAG price"));
+        vm.prank(alice);
+        lending.liquidate(bob, address(quote), address(tag), 100e6, 1);
+
+        vm.startPrank(bob);
+        vm.expectRevert(bytes("Stale TAG price"));
+        lending.withdraw(address(tag), 1e6);
+        vm.expectRevert(bytes("Stale TAG price"));
+        lending.borrow(address(quote), 1e6);
+        lending.lend(address(tag), 1e6);
+        lending.repay(address(quote), type(uint).max);
+        lending.withdraw(address(tag), type(uint).max);
+        lending.lend(address(tag), 1e6);
+        vm.stopPrank();
+
+        feed.setPrice(1e8);
+        lending.accountData(alice);
+        vm.prank(alice);
+        lending.borrow(address(tag), 1e6);
+    }
+
+
+    function testFeedReplacementAndValidation() public {
+
+        open(false);
+        feed.setPrice(0.82e8);
+        (uint oldCapacity, uint oldDebt, uint oldHealth) = lending.accountData(bob);
+        FixedTagPriceFeed replacement = new FixedTagPriceFeed(18, 0.82e18, block.timestamp);
+
+        vm.prank(alice);
+        vm.expectRevert();
+        lending.setTagPriceFeed(address(replacement), 1 days);
+
+        vm.expectRevert(bytes("Invalid TAG price feed"));
+        lending.setTagPriceFeed(address(0), 1 days);
+
+        FixedTagPriceFeed future = new FixedTagPriceFeed(8, 1e8, block.timestamp + 1);
+        vm.expectRevert(bytes("Invalid TAG price"));
+        lending.setTagPriceFeed(address(future), 1 days);
+
+        FixedTagPriceFeed negative = new FixedTagPriceFeed(8, -1, block.timestamp);
+        vm.expectRevert(bytes("Invalid TAG price"));
+        lending.setTagPriceFeed(address(negative), 1 days);
+
+        lending.setTagPriceFeed(address(replacement), 1 days);
+        (uint capacity, uint debt, uint health) = lending.accountData(bob);
+
+        assertEq(capacity, oldCapacity);
+        assertEq(debt, oldDebt);
+        assertEq(health, oldHealth);
+        assertEq(lending.tagPriceMaxAge(), 1 days);
+    }
 }

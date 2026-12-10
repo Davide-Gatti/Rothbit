@@ -5,7 +5,7 @@ import {deployPool} from "../helpers/PoolProxy.sol";
 
 // Solo fault injection: comportamenti non esposti dai token Property e TAG reali.
 
-import {LiquidityPool} from "../../src/liquidityPool.sol";
+import {LiquidityPool} from "../../verification/legacy/liquidityPool.sol";
 import {Test, StdStorage, stdStorage} from "forge-std/Test.sol";
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 

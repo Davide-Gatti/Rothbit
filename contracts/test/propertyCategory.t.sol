@@ -7,7 +7,7 @@ import {RealTokens} from "./helpers/RealTokens.sol";
 import {deployPool} from "./helpers/PoolProxy.sol";
 import {Property} from "../src/Tokens/Property.sol";
 import {TAG} from "../src/Tokens/TAG.sol";
-import {LiquidityPool} from "../src/liquidityPool.sol";
+import {LiquidityPool} from "../verification/legacy/liquidityPool.sol";
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
 

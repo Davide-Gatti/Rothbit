@@ -1,19 +1,8 @@
 import { useNavigationInsets } from './useNavigationInsets'
 import { useResponsiveStyles } from './useResponsiveStyles'
 import { tokenizationInvitation } from '../runtime/walletInvitation'
-import { usePropertyLiquidity } from './usePropertyLiquidity'
-import { useLiquidityPortfolio } from '../runtime/useLiquidityPortfolio'
-import { withLiquidityPortfolio } from '../runtime/propertyPortfolio'
-import { estimateLiquidity, propertyLiquidityState, liquidityEuro, liquidityValue, type LiquidityRequest } from '../runtime/liquidity'
-import { LiquidityPosition } from './LiquidityPosition'
-import { LiquidityReview } from './LiquidityReview'
-import { LiquidityWithdrawAmount } from './LiquidityWithdrawAmount'
-import { swapAmountEuro, swapFundEuroPrice, swapEuroText } from './swapEuro'
+import { swapAmountEuro, swapEuroText } from './swapEuro'
 import { quantityText, formatRatio, ratio } from './walletSummary'
-import { swapPercent, swapDeltaColor } from './swapMetrics'
-import { useFundSwap } from './useFundSwap'
-import { FundSwapDetails } from './FundSwapDetails'
-import { sepoliaITA03A } from '../runtime/ethereumDeployments'
 import { usePropertyConversion } from './usePropertyConversion'
 import { PropertyConversionDetails } from './PropertyConversionDetails'
 import { usePropertyPortfolio } from '../runtime/usePropertyPortfolio'
@@ -44,7 +33,6 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
-  findNodeHandle,
   Image,
   ImageBackground,
   Keyboard,
@@ -85,7 +73,6 @@ const BTC_ICON = require('./images/btc-ui.png')
 const BTC_MAINNET_ICON = require('./images/btc.png')
 const LIGHTNING_NETWORK_ICON = require('./images/lightning.png')
 const USDT_ICON = require('./images/usdt-ui.png')
-const USDT_LIQUIDITY_ICON = require('./images/usdt.png')
 const ETHEREUM_ICON = require('./images/eth.png')
 const RGB_ICON = require('./images/rgb.png')
 const XAUT_ICON = require('./images/xaut.png')
@@ -140,7 +127,6 @@ const XAUT_NETWORKS = [
 const REAL_ESTATE_SECTIONS = [
   { id: 'my-properties', label: 'I miei immobili' },
   { id: 'real-estate-funds', label: 'Fondi Real Estate' },
-  { id: 'liquidity-mining', label: 'Liquidity Mining' }
 ] as const
 const BITCOIN_DESCRIPTION =
   'Bitcoin è una moneta digitale creata nel 2009 dallo sviluppatore anonimo Satoshi Nakamoto, con l’obiettivo di creare un sistema monetario indipendente da banche, governi e intermediari finanziari'
@@ -154,8 +140,6 @@ const MY_PROPERTIES_DESCRIPTION =
   'immobili reali digitalizzati tramite il servizio di tokenizzazione di Rothbit'
 const REAL_ESTATE_FUNDS_DESCRIPTION =
   "i fondi danno esposizione all'intero mercato di una determinata categoria di immobili tokenizzati, in modo da diversificare gli investimenti"
-const LIQUIDITY_MINING_DESCRIPTION =
-  'Il liquidity mining ti permette di guadagnare con gli immobili tokenizzati: depositi i tuoi token in una "Liquidity Pool" e guadagni sulle commissioni pagate dagli altri utenti.'
 const BITCOIN_MAINNET_DESCRIPTION =
   'La rete principale di Bitcoin, sulla quale le transazioni vengono registrate nella blockchain in modo sicuro e definitivo.'
 const LIGHTNING_NETWORK_DESCRIPTION =
@@ -169,24 +153,10 @@ const RGB_PROTOCOL_DESCRIPTION =
 
 const SECTIONS = ['Home', 'DeFi', 'AI', 'Tokenization'] as const
 const SECTION_TRANSITION_DURATION_MS = 140
-const MAX_LIQUIDITY_DIGITS = 8
 const TOKENIZATION_WHATSAPP_NUMBER = '3714591192'
 const TOKENIZATION_AFFILIATION_INFO_TEXT =
   'Tramite il programma di affiliazione Rothbit, se porti qualcuno a tokenizzare il proprio immobile ricevi una ricompensa dal valore di 1.000 euro per persona, con un bonus di 2000 euro ogni 5 persone.'
 const REFERRAL_COPY_FEEDBACK_DURATION_MS = 1100
-const DEFI_INFO_FIRST_PARAGRAPH_LINES = [
-  'Deposita USDT insieme a una quota di un token',
-  'immobiliare per facilitare le operazioni tra gli utenti.'
-] as const
-const DEFI_INFO_SECOND_PARAGRAPH =
-  'Ogni transazione genera una commissione e tu ne ricevi una parte in proporzione alla liquidità che hai fornito.'
-const DEFI_WITHDRAW_INFO_FIRST_PART_FIRST_LINE =
-  'Ritira la liquidità fornita precedentemente'
-const DEFI_WITHDRAW_INFO_FIRST_PART_SECOND_LINE =
-  'insieme ai rendimenti accumulati.'
-const DEFI_WITHDRAW_INFO_FIRST_PART =
-  `${DEFI_WITHDRAW_INFO_FIRST_PART_FIRST_LINE} ${DEFI_WITHDRAW_INFO_FIRST_PART_SECOND_LINE}`
-const DEFI_WITHDRAW_INFO_TEXT = DEFI_WITHDRAW_INFO_FIRST_PART
 const DEFI_MARKET_FILTERS = [
   { id: 'country', label: 'Paese' },
   { id: 'place', label: 'Luogo' },
@@ -249,38 +219,13 @@ const REFERRAL_TITLE_OUTLINE_OFFSETS = [
   { x: 0, y: 1.15 },
   { x: 1.15, y: 1.15 }
 ]
-type StrictNumericInputModule = {
-  installAsync: (reactTag: number) => Promise<boolean>
-}
-
 type RothbitClipboardModule = {
   setStringAsync: (value: string) => Promise<boolean>
 }
 
-const strictNumericInput = requireOptionalNativeModule<StrictNumericInputModule>(
-  'StrictNumericInput'
-)
 const rothbitClipboard = requireOptionalNativeModule<RothbitClipboardModule>(
   'RothbitClipboard'
 )
-
-function installStrictNumericFilter(input: TextInput | null): void {
-  const reactTag = input == null ? null : findNodeHandle(input)
-
-  if (reactTag != null) {
-    void strictNumericInput?.installAsync(reactTag)
-  }
-}
-
-function formatLiquidityAmount(value: string): string {
-  const digits = value.replace(/[^0-9]/g, '').slice(0, MAX_LIQUIDITY_DIGITS)
-
-  return digits.length < 5 ? digits : digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-}
-
-function formatLiquidityDisplay(value: string): string {
-  return value.replace(/^(\d)\.(\d{3})(?=,|$)/, '$1$2')
-}
 
 type AssetNameProps = {
   children: string
@@ -480,31 +425,6 @@ type GoldBorderProps = {
   borderWidth?: number
   children?: React.ReactNode
   style?: StyleProp<ViewStyle>
-}
-
-type JustifiedTextLineProps = {
-  text: string
-  textStyle?: StyleProp<TextStyle>
-}
-
-function JustifiedTextLine({
-  text,
-  textStyle
-}: JustifiedTextLineProps): React.JSX.Element {
-    const styles = useResponsiveStyles(designStyles)
-
-  return (
-    <View style={styles.defiSectionDescriptionLine}>
-      {text.split(' ').map((word, index) => (
-        <Text
-          key={`${word}-${index}`}
-          style={[styles.defiSectionDescription, textStyle]}
-        >
-          {word}
-        </Text>
-      ))}
-    </View>
-  )
 }
 
 function GoldShine(): React.JSX.Element {
@@ -755,19 +675,14 @@ export function RothbitWalletScreen(): React.JSX.Element {
 
 
   const { openWalletSetup, getInvitationCode } = useWalletOnboarding()
-  const [liquidityRevision, setLiquidityRevision] = useState(0)
-  const property = usePropertyPortfolio(0, liquidityRevision)
-  const liquidityPortfolio = useLiquidityPortfolio(liquidityRevision, property.snapshots)
-  const summary = useWalletSummary(withLiquidityPortfolio(property, liquidityPortfolio), 0, liquidityRevision)
+  const [propertyRevision, setPropertyRevision] = useState(0)
+  const property = usePropertyPortfolio(0, propertyRevision)
+  const summary = useWalletSummary(property, 0, propertyRevision)
 
   const searchInputRef = useRef<TextInput>(null)
   const sendScrollRef = useRef<ScrollView>(null)
   const swapScrollRef = useRef<ScrollView>(null)
   const sendResultOffset = useRef(0)
-  const usdtLiquidityInputRef = useRef<TextInput>(null)
-  const rothbitLiquidityInputRef = useRef<TextInput>(null)
-  const liquidityFocusTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const executeValidationTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const referralCopyFeedbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const buyMenuAnimation = useRef(new Animated.Value(0)).current
   const [isSearchFocused, setIsSearchFocused] = useState(false)
@@ -820,7 +735,7 @@ export function RothbitWalletScreen(): React.JSX.Element {
   const sendTransaction = useSendTransaction({ asset: selectedSendAsset?.id, network: selectedSendNetwork, visible: isSendVisible,
     property: sendPropertyHolding, propertyAddress: sendRealEstateSelection.ownedTokenKey?.startsWith('single-property:')
       ? sendRealEstateSelection.ownedTokenKey.slice('single-property:'.length) : undefined, propertyReady: summary.realEstate.status === 'ready', recipient: sendRecipientAddress, amount: sendAmount,
-    onConfirmed: () => setLiquidityRevision(value => value + 1) })
+    onConfirmed: () => setPropertyRevision(value => value + 1) })
   const propertySendReady = !['real-estate', 'usdt'].includes(selectedSendAsset?.id ?? '') || (!!sendTransaction.propertyPreview &&
     sendTransaction.propertyPreview.feeBalance >= sendTransaction.propertyPreview.maxFee + (selectedSendAsset?.id === 'usdt' ? sendTransaction.propertyPreview.transfer.amount : 0n))
   const isSendEnabled = propertySendReady && canShowSendDetails && sendAmountValidity.valid && sendTransaction.ready && !sendTransaction.busy && !sendTransaction.record && canSendAsset(selectedSendAsset?.id, selectedSendNetwork, sendRecipientAddress, summary.network)
@@ -862,7 +777,6 @@ export function RothbitWalletScreen(): React.JSX.Element {
   const [swapFromAsset, setSwapFromAsset] = useState<SwapAsset>(SWAP_ASSETS[1])
   const [swapToAsset, setSwapToAsset] = useState<SwapAsset>(SWAP_ASSETS[3])
   const [swapAmount, setSwapAmount] = useState('')
-  const [swapLayout, setSwapLayout] = useState<{ key: string; height: number } | null>(null)
   const [openSwapSelector, setOpenSwapSelector] = useState<SwapSelector | null>(null)
   const [openSwapMarketSelector, setOpenSwapMarketSelector] =
     useState<SwapSelector | null>(null)
@@ -889,27 +803,14 @@ export function RothbitWalletScreen(): React.JSX.Element {
     property: swapPropertyHolding, fund: swapFundHolding, direction: tagConversionRoute ? 'tag-to-property' : 'property-to-tag',
     propertyAddress: swapRealEstateSelections.to.propertyAddress,
     category: tagConversionRoute ? swapRealEstateSelections.from.marketCode : swapRealEstateSelections.to.marketCode, amount: swapAmount,
-    propertyReady: summary.realEstate.status === 'ready', onConfirmed: () => setLiquidityRevision(value => value + 1) })
-  const usdtPropertyRoute = swapFromAsset.id === 'usdt' && swapNetworkSelections.from === 'ethereum' &&
-    swapToAsset.id === 'real-estate' && swapRealEstateSelections.to.mode === 'single-property'
-  const propertyUsdtRoute = swapFromAsset.id === 'real-estate' && swapRealEstateSelections.from.mode === 'single-property' &&
-    swapToAsset.id === 'usdt' && swapNetworkSelections.to === 'ethereum'
-  const fundSwapDirection = propertyUsdtRoute ? 'property-to-usdt' : usdtPropertyRoute ? 'usdt-to-property' : swapFromAsset.id === 'usdt' ? 'usdt-to-tag' : 'tag-to-usdt'
-  const fundSwapRoute = usdtPropertyRoute || propertyUsdtRoute || (swapFromAsset.id === 'usdt' && swapNetworkSelections.from === 'ethereum' &&
-    swapToAsset.id === 'real-estate' && swapRealEstateSelections.to.mode === 'funds') ||
-    (swapFromAsset.id === 'real-estate' && swapRealEstateSelections.from.mode === 'funds' &&
-      swapToAsset.id === 'usdt' && swapNetworkSelections.to === 'ethereum')
-  const fundSwapCategory = propertyUsdtRoute ? swapPropertyHolding?.code ?? '' : usdtPropertyRoute ? sepoliaITA03A.category : fundSwapDirection === 'usdt-to-tag' ? swapRealEstateSelections.to.marketCode : swapRealEstateSelections.from.marketCode
-  const fundSwap = useFundSwap({ direction: fundSwapDirection, amount: swapAmount, category: fundSwapCategory,
-    pool: fundSwapDirection === 'tag-to-usdt' ? swapFundHolding?.pool ?? '' : sepoliaITA03A.pool,
-    tag: swapFundHolding?.address, property: usdtPropertyRoute ? swapRealEstateSelections.to.propertyAddress : propertyUsdtRoute ? swapPropertyHolding?.address : undefined }, isSwapVisible, fundSwapRoute, () => setLiquidityRevision(value => value + 1))
-  const swapOperation = fundSwapRoute ? fundSwap : propertyConversion
-  const swapAvailability = swapNeedsRealEstateType ? 'Seleziona un fondo o un singolo immobile' : swapOperation.availability
-  const swapLayoutKey = JSON.stringify([swapFromAsset.id, swapToAsset.id, swapNetworkSelections,
-    swapRealEstateSelections.from.mode, swapRealEstateSelections.to.mode,
-    swapRealEstateSelections.from.ownedTokenKey, swapRealEstateSelections.to.marketCode])
+    propertyReady: summary.realEstate.status === 'ready', onConfirmed: () => setPropertyRevision(value => value + 1) })
+  const swapOperation = propertyConversion
+  const externalMarketPair = (swapFromAsset.id === 'usdt' && swapToAsset.id === 'real-estate') ||
+    (swapFromAsset.id === 'real-estate' && swapToAsset.id === 'usdt')
+  const swapAvailability = externalMarketPair ? 'Gli scambi tra TAG e USDT avvengono su un mercato esterno.'
+    : swapNeedsRealEstateType ? 'Seleziona un fondo o un singolo immobile' : swapOperation.availability
   const swapBalance = useSwapSourceBalance({ asset: swapFromAsset.id, network: swapNetworkSelections.from, visible: isSwapVisible,
-    tokenUnits: fundSwapRoute, property: swapPropertyHolding, fund: swapFundHolding, realEstateMode: swapRealEstateSelections.from.mode, propertyReady: summary.realEstate.status === 'ready' })
+    property: swapPropertyHolding, fund: swapFundHolding, realEstateMode: swapRealEstateSelections.from.mode, propertyReady: summary.realEstate.status === 'ready' })
   const swapAmountValidity = validateSwapAmount(swapAmount, swapBalance.maximum, swapBalance.decimals)
   const swapSelectionsReady = (['from', 'to'] as const).every((side) => {
     const asset = side === 'from' ? swapFromAsset : swapToAsset
@@ -922,10 +823,9 @@ export function RothbitWalletScreen(): React.JSX.Element {
   const swapRealEstatePairReady = swapFromAsset.id !== 'real-estate' || swapToAsset.id !== 'real-estate' ||
     (swapRealEstateSelections.from.mode != null &&
       swapRealEstateSelections.to.mode === oppositeSwapRealEstateMode(swapRealEstateSelections.from.mode))
-  const canSwap = swapAmountValidity.valid && swapSelectionsReady && swapRealEstatePairReady && swapOperation.ready &&
-    (!(usdtPropertyRoute || propertyUsdtRoute) || !!summary.usdt.quote?.price) &&
+  const canSwap = swapAmountValidity.valid && swapSelectionsReady && !externalMarketPair && swapRealEstatePairReady && swapOperation.ready &&
     !swapOperation.preparing && !swapOperation.busy && !swapOperation.record &&
-    (fundSwapRoute || !propertyConversion.quote || propertyConversion.quoteExpired || propertyConversion.quote.feeBalance >= propertyConversion.quote.maxFee)
+    (!propertyConversion.quote || propertyConversion.quoteExpired || propertyConversion.quote.feeBalance >= propertyConversion.quote.maxFee)
   const swapShowingResult = swapOperation.busy || !!swapOperation.record
   useEffect(() => {
     if (!isSwapVisible || !swapShowingResult) return
@@ -947,27 +847,17 @@ export function RothbitWalletScreen(): React.JSX.Element {
   const swapEstimatedTAG = propertyConversion.quote?.netTAG ?? propertyConversion.estimatedTAG
   const swapEstimatedEuro = propertyConversion.quote?.euro ?? propertyConversion.estimatedEuro
   const swapEuroPerUsd = summary.usdt.quote?.price ?? null
-  const fundSwapEstimated = fundSwap.quote?.amountOut ?? fundSwap.estimatedAmount
-  const swapPropertyPriceEuro = swapFundEuroPrice(fundSwap.propertyUnitUsd?.denominator, fundSwap.propertyUnitUsd?.numerator, swapEuroPerUsd)
-  const swapPropertyEuro = fundSwapEstimated != null ? swapAmountEuro(quantityText(fundSwapEstimated, 6), swapPropertyPriceEuro, true) : null
-  const swapEstimatedAmount = swapNeedsRealEstateType ? null : usdtPropertyRoute ? swapPropertyEuro ? formatRatio(swapPropertyEuro) : null : fundSwapRoute ? fundSwapEstimated != null ? quantityText(fundSwapEstimated, 6) : null : tagConversionRoute
-    ? swapEstimatedEuro != null ? formatRatio(swapEstimatedEuro) : null
-    : propertyConversionRoute
-    ? swapEstimatedTAG != null ? quantityText(swapEstimatedTAG, 6) : null
+  const swapEstimatedAmount = externalMarketPair || swapNeedsRealEstateType ? null
+    : tagConversionRoute ? swapEstimatedEuro != null ? formatRatio(swapEstimatedEuro) : null
+    : propertyConversionRoute ? swapEstimatedTAG != null ? quantityText(swapEstimatedTAG, 6) : null
     : calculateSwapEstimate(swapAmount, swapFromAsset, swapToAsset)
-  const swapResultUnit = usdtPropertyRoute ? 'EUR' : fundSwapRoute ? fundSwapDirection === 'usdt-to-tag' ? fundSwapCategory || 'TAG' : 'USDT' : tagConversionRoute ? 'EUR' : propertyConversionRoute ? swapRealEstateSelections.to.marketCode || 'TAG' : swapToAsset.symbol
-  const swapFundSnapshot = liquidityPortfolio.snapshots.find(item => item.category === fundSwapCategory &&
-    item.pool.toLowerCase() === (fundSwapDirection === 'tag-to-usdt' ? swapFundHolding?.pool : sepoliaITA03A.pool)?.toLowerCase())
-  const swapFundPriceEuro = swapFundEuroPrice(swapFundSnapshot?.tagSupply ?? swapFundHolding?.tokenSupply,
-    swapFundSnapshot?.tagValue ?? swapFundHolding?.fundValue, swapEuroPerUsd)
+  const swapResultUnit = tagConversionRoute ? 'EUR' : propertyConversionRoute ? swapRealEstateSelections.to.marketCode || 'TAG' : swapToAsset.symbol
   const swapCryptoPriceEuro = (asset: SwapAsset) => asset.id === 'bitcoin' ? summary.bitcoin.quote?.price ?? null
     : asset.id === 'usdt' ? swapEuroPerUsd : asset.id === 'xaut' ? summary.xaut.quote?.price ?? null : ratio(1n)
-  const swapFromEuro = swapAmountEuro(swapAmount,
-    fundSwapRoute && fundSwapDirection === 'tag-to-usdt' ? swapFundPriceEuro : swapCryptoPriceEuro(swapFromAsset))
-  const swapToEuro = swapNeedsRealEstateType ? ratio(0n) : usdtPropertyRoute ? (swapAmount.trim() ? swapPropertyEuro : ratio(0n)) : swapEstimatedAmount == null ? (swapAmount.trim() ? null : ratio(0n))
+  const swapFromEuro = swapAmountEuro(swapAmount, swapCryptoPriceEuro(swapFromAsset))
+  const swapToEuro = swapNeedsRealEstateType ? ratio(0n) : swapEstimatedAmount == null ? (swapAmount.trim() ? null : ratio(0n))
     : propertyConversionRoute ? swapEstimatedEuro ?? null
-    : swapAmountEuro(swapEstimatedAmount, fundSwapRoute && fundSwapDirection === 'usdt-to-tag'
-      ? swapFundPriceEuro : swapCryptoPriceEuro(swapToAsset), true)
+    : swapAmountEuro(swapEstimatedAmount, swapCryptoPriceEuro(swapToAsset), true)
   const [selectedBitcoinNetwork, setSelectedBitcoinNetwork] =
     useState<BitcoinNetwork | null>(null)
   const [selectedUsdtNetwork, setSelectedUsdtNetwork] =
@@ -978,16 +868,8 @@ export function RothbitWalletScreen(): React.JSX.Element {
     useState<RealEstateSection | null>(null)
   const selectedWalletNetwork =
     selectedBitcoinNetwork ?? selectedUsdtNetwork ?? selectedXautNetwork
-  const [defiTitleWidth, setDefiTitleWidth] = useState(0)
-  const [isDefiInfoVisible, setIsDefiInfoVisible] = useState(false)
-  const [isDefiWithdrawInfoVisible, setIsDefiWithdrawInfoVisible] = useState(false)
-  const [isDefiMarketInfoVisible, setIsDefiMarketInfoVisible] = useState(false)
-  const [defiRealEstateSelection, setDefiRealEstateSelection] =
-    useState<SwapRealEstateSelection>(emptySwapRealEstateSelection)
-  const [isTokenizationMarketSelectorVisible, setIsTokenizationMarketSelectorVisible] =
-    useState(false)
-  const [isTokenizationAffiliationInfoVisible, setIsTokenizationAffiliationInfoVisible] =
-    useState(false)
+  const [isTokenizationMarketSelectorVisible, setIsTokenizationMarketSelectorVisible] = useState(false)
+  const [isTokenizationAffiliationInfoVisible, setIsTokenizationAffiliationInfoVisible] = useState(false)
   const [isReferralCodesModalVisible, setIsReferralCodesModalVisible] = useState(false)
   const referralAddress = propertyConversion.address
   const visibleReferralCodes = isValidEthereumAddress(referralAddress) ? [referralAddress] : []
@@ -1027,102 +909,6 @@ export function RothbitWalletScreen(): React.JSX.Element {
       selectedTokenizationMarketCountry != null) ||
     (selectedTokenizationMarketFilter === 'place' &&
       selectedTokenizationMarketPlace != null)
-  const [liquidityAmount, setLiquidityAmount] = useState('')
-  const [liquidityInputWidth, setLiquidityInputWidth] = useState(0)
-  const liquidityInputStyle = [styles.defiLiquidityInput, liquidityInputWidth > 0 && {
-    fontSize: Math.min(styles.defiLiquidityInput.fontSize, Math.max(10,
-      (liquidityInputWidth - styles.defiLiquidityInput.paddingHorizontal * 2) /
-      (Math.max(liquidityAmount.length, 1) * 0.64 * fontScale)))
-  }]
-  const [liquiditySource, setLiquiditySource] = useState<'usdt' | 'rothbit'>('usdt')
-  const defiRealEstateReference = defiRealEstateSelection.mode === 'single-property'
-    ? defiRealEstateSelection.propertyAddress.trim()
-    : defiRealEstateSelection.marketCode
-  const [liquidityAction, setLiquidityAction] = useState<'add' | 'remove' | null>(null)
-  const [withdrawPool, setWithdrawPool] = useState('')
-  const [withdrawPercent, setWithdrawPercent] = useState('25')
-  const [withdrawChoosing, setWithdrawChoosing] = useState('')
-  const liquidityFund = summary.realEstate.portfolio['real-estate-funds'].find(item =>
-    defiRealEstateSelection.ownedTokenKey === ownedRealEstateTokenKey({ id: item.id, mode: 'funds' }))
-  const fundDepositSnapshot = liquidityPortfolio.snapshots.find(item => item.pool.toLowerCase() === liquidityFund?.pool?.toLowerCase() &&
-    item.tag.toLowerCase() === liquidityFund?.address?.toLowerCase() && item.category === liquidityFund?.code)
-  const liquidityProperty = defiRealEstateSelection.mode === 'single-property' ? property.snapshots?.find(item =>
-    item.address.toLowerCase() === defiRealEstateSelection.propertyAddress.toLowerCase()) : undefined
-  const propertyLiquidity = usePropertyLiquidity(liquidityProperty?.address, liquidityProperty?.tag ?? '', liquidityRevision)
-  const depositSnapshot = defiRealEstateSelection.mode === 'single-property' ? propertyLiquidity.snapshot : fundDepositSnapshot
-  const withdrawSnapshot = liquidityPortfolio.snapshots.find(item => item.shares > 0n && item.pool === withdrawPool) ??
-    liquidityPortfolio.snapshots.find(item => item.shares > 0n)
-  const liquidityRequest: LiquidityRequest = { ...(liquidityAction !== 'remove' && defiRealEstateSelection.mode === 'single-property'
-    ? { mode: 'single-property', property: liquidityProperty?.address } : {}), action: liquidityAction ?? 'add', amount: liquidityAmount, source: liquiditySource,
-    percent: withdrawPercent, pool: (liquidityAction === 'remove' ? withdrawSnapshot?.pool : depositSnapshot?.pool) ?? '',
-    category: (liquidityAction === 'remove' ? withdrawSnapshot?.category : depositSnapshot?.category) ?? '' }
-  const liquidityPrice = summary.usdt.quoteStatus === 'ready' ? summary.usdt.quote?.price : undefined
-  let liquidity = { usdt: '', realEstate: '', total: '0,00' }, liquidityError = propertyLiquidity.error ?? ''
-  try {
-    if (depositSnapshot && liquidityAmount && liquidityPrice) {
-      const amounts = estimateLiquidity(depositSnapshot, { ...liquidityRequest, action: 'add' }, liquidityPrice)
-      liquidity = { usdt: formatLiquidityDisplay(quantityText(amounts.amountUSDT, 6)),
-        realEstate: formatLiquidityDisplay(formatRatio(amounts.propertyAmount && depositSnapshot.deposit
-          ? ratio(amounts.propertyAmount * depositSnapshot.deposit.value * liquidityPrice.numerator, depositSnapshot.deposit.supply * 1000000n * liquidityPrice.denominator)
-          : liquidityEuro(liquidityValue(depositSnapshot, 0n, amounts.amountTAG), liquidityPrice))),
-        total: formatRatio(liquidityEuro(liquidityValue(amounts.propertyAmount ? propertyLiquidityState(depositSnapshot, amounts.propertyAmount).after : depositSnapshot, amounts.amountUSDT, amounts.amountTAG), liquidityPrice)) }
-    }
-  } catch (cause) { liquidityError = cause instanceof Error ? cause.message : 'Importo non disponibile' }
-  const canExecuteLiquidity = !!depositSnapshot && !!liquidityAmount && liquidityPortfolio.ready && !!liquidityPrice && !liquidityError
-  let canRemoveLiquidity = false
-  try {
-    if (withdrawSnapshot && liquidityPortfolio.ready && liquidityPrice) {
-      estimateLiquidity(withdrawSnapshot, { ...liquidityRequest, action: 'remove' }, liquidityPrice)
-      canRemoveLiquidity = true
-    }
-  } catch {}
-  const canChooseWithdrawal = !!withdrawSnapshot
-  const withdrawButton = (
-    <Pressable
-      accessibilityHint="Scegli la percentuale di liquidità da ritirare"
-      accessibilityState={{ disabled: !canChooseWithdrawal }}
-      disabled={!canChooseWithdrawal}
-      accessibilityLabel="Rimuovi"
-      accessibilityRole="button"
-      onPress={() => { deactivateLiquidityFields(); setWithdrawPercent('25'); setWithdrawChoosing(withdrawSnapshot ? `${withdrawSnapshot.account}:${withdrawSnapshot.pool}` : '') }}
-      style={[
-        styles.defiExecuteButton,
-        !canChooseWithdrawal && styles.defiExecuteButtonDisabled,
-        styles.defiWithdrawExecuteButton
-      ]}
-    >
-      <Image
-        resizeMode="cover"
-        source={BLUE_LIGHT_IMAGE}
-        style={styles.defiExecuteButtonBackground}
-      />
-      <View
-        pointerEvents="none"
-        style={styles.defiExecuteButtonInnerGlow}
-      />
-      <View style={styles.defiExecuteButtonTextContainer}>
-        {BLACK_OUTLINE_OFFSETS.map(({ x, y }) => (
-          <Text numberOfLines={1} adjustsFontSizeToFit
-            accessible={false}
-            key={`withdraw-execute-outline-${x}-${y}`}
-            style={[
-              styles.defiExecuteButtonText,
-              styles.defiExecuteButtonTextOutline,
-              { transform: [{ translateX: x }, { translateY: y }] }
-            ]}
-          >
-            Rimuovi
-          </Text>
-        ))}
-        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.defiExecuteButtonText}>Rimuovi</Text>
-      </View>
-    </Pressable>
-  )
-  const [isExecuteValidationMessageVisible, setIsExecuteValidationMessageVisible] = useState(false)
-  const liquidityTotal = liquidity.total
-  const [activeLiquidityField, setActiveLiquidityField] = useState<
-    'usdt' | 'rothbit' | null
-  >(null)
   const [selectedSection, setSelectedSection] = useState(0)
   const [isSectionTransitioning, setIsSectionTransitioning] = useState(false)
   const selectedSectionRef = useRef(0)
@@ -1133,9 +919,6 @@ export function RothbitWalletScreen(): React.JSX.Element {
   const defiSectionOpacity = useRef(new Animated.Value(0)).current
   const aiSectionOpacity = useRef(new Animated.Value(0)).current
   const settingsSectionOpacity = useRef(new Animated.Value(0)).current
-  const defiInfoBubbleProgress = useRef(new Animated.Value(0)).current
-  const defiWithdrawInfoBubbleProgress = useRef(new Animated.Value(0)).current
-  const defiMarketInfoBubbleProgress = useRef(new Animated.Value(0)).current
   const tokenizationAffiliationInfoBubbleProgress = useRef(new Animated.Value(0)).current
   const swapInvertRotation = useRef(new Animated.Value(0)).current
 
@@ -1275,24 +1058,18 @@ export function RothbitWalletScreen(): React.JSX.Element {
     marketCode: token.mode === 'funds' ? token.code : ''
   })
 
-  const renderOwnedRealEstatePicker = (target: 'send' | 'swap' | 'liquidity'): React.JSX.Element => {
+  const renderOwnedRealEstatePicker = (target: 'send' | 'swap'): React.JSX.Element => {
     const selection = target === 'send' ? sendRealEstateSelection
-      : target === 'swap' ? swapRealEstateSelections.from : defiRealEstateSelection
+      : swapRealEstateSelections.from
     const close = () => {
       setOwnedPickerMode(null)
       if (target === 'send') setIsSendRealEstateSelectorVisible(false)
-      else if (target === 'swap') setOpenSwapMarketSelector(null)
-      else setIsDefiMarketInfoVisible(false)
+      else setOpenSwapMarketSelector(null)
     }
     return <OwnedRealEstatePicker
       visible={target === 'send' ? isSendVisible && isSendRealEstateSelectorVisible
-        : target === 'swap' ? isSwapVisible && openSwapMarketSelector === 'from'
-          : isDefiMarketInfoVisible}
-      portfolio={target === 'liquidity' ? { ...summary.realEstate.portfolio,
-        'my-properties': summary.realEstate.portfolio['my-properties'].filter(item => property.snapshots?.some(owned =>
-          owned.address.toLowerCase() === item.address.toLowerCase() && liquidityPortfolio.snapshots.some(pool => pool.category === owned.tag))),
-        'real-estate-funds': summary.realEstate.portfolio['real-estate-funds'].filter(item =>
-        liquidityPortfolio.snapshots.some(pool => pool.pool.toLowerCase() === item.pool?.toLowerCase() && pool.tag.toLowerCase() === item.address?.toLowerCase() && pool.category === item.code)) } : summary.realEstate.portfolio}
+        : isSwapVisible && openSwapMarketSelector === 'from'}
+      portfolio={summary.realEstate.portfolio}
       selectedKey={selection.ownedTokenKey}
       mode={ownedPickerMode}
       onBack={() => setOwnedPickerMode(null)}
@@ -1377,7 +1154,7 @@ export function RothbitWalletScreen(): React.JSX.Element {
           }
           setSwapAmount('')
           setSwapValidationMessage('')
-        } else setDefiRealEstateSelection(next)
+        }
         close()
       }}
     />
@@ -1650,7 +1427,6 @@ export function RothbitWalletScreen(): React.JSX.Element {
 
   const handleSwapPress = (): void => {
     if (!canSwap) return
-    if (fundSwapRoute) { void fundSwap.execute(); return }
     if (!propertyConversion.quote || propertyConversion.quoteExpired) {
       propertyConversion.updateQuote()
       return
@@ -1658,40 +1434,6 @@ export function RothbitWalletScreen(): React.JSX.Element {
     void propertyConversion.submit()
   }
 
-  const deactivateLiquidityFields = (): void => {
-    if (liquidityFocusTimeoutRef.current != null) {
-      clearTimeout(liquidityFocusTimeoutRef.current)
-      liquidityFocusTimeoutRef.current = null
-    }
-
-    setActiveLiquidityField(null)
-    usdtLiquidityInputRef.current?.blur()
-    rothbitLiquidityInputRef.current?.blur()
-    Keyboard.dismiss()
-  }
-
-  const activateLiquidityField = (
-    field: 'usdt' | 'rothbit',
-    inputRef: React.RefObject<TextInput | null>
-  ): void => {
-    if (liquidityFocusTimeoutRef.current != null) {
-      clearTimeout(liquidityFocusTimeoutRef.current)
-    }
-
-    setActiveLiquidityField(field)
-    liquidityFocusTimeoutRef.current = setTimeout(() => {
-      inputRef.current?.focus()
-      liquidityFocusTimeoutRef.current = null
-    }, 50)
-  }
-
-  const toggleDefiMarketInfo = (): void => {
-    Keyboard.dismiss()
-    setIsDefiInfoVisible(false)
-    setIsDefiWithdrawInfoVisible(false)
-    setOwnedPickerMode(null)
-    setIsDefiMarketInfoVisible((isVisible) => !isVisible)
-  }
 
   const toggleTokenizationMarketSelector = (): void => {
     setIsTokenizationMarketSelectorVisible((isVisible) => {
@@ -1804,29 +1546,6 @@ export function RothbitWalletScreen(): React.JSX.Element {
     void Linking.openURL(whatsappUrl).catch(() => setTokenizationContactError('Impossibile aprire WhatsApp. Riprova.'))
   }
 
-  const handleExecuteLiquidityPress = (): void => {
-    if (canExecuteLiquidity) {
-      deactivateLiquidityFields()
-      setLiquidityAction('add')
-      return
-    }
-
-    if (executeValidationTimeoutRef.current != null) {
-      clearTimeout(executeValidationTimeoutRef.current)
-    }
-
-    setIsExecuteValidationMessageVisible(true)
-    executeValidationTimeoutRef.current = setTimeout(() => {
-      setIsExecuteValidationMessageVisible(false)
-      executeValidationTimeoutRef.current = null
-    }, 2200)
-  }
-
-  useEffect(() => {
-    installStrictNumericFilter(usdtLiquidityInputRef.current)
-    installStrictNumericFilter(rothbitLiquidityInputRef.current)
-  }, [])
-
   useEffect(() => {
     if (Platform.OS !== 'android') {
       return
@@ -1863,65 +1582,8 @@ export function RothbitWalletScreen(): React.JSX.Element {
     return () => subscription.remove()
   }, [defiSectionOpacity, aiSectionOpacity, settingsSectionOpacity])
 
-  useEffect(() => {
-    if (reduceMotionEnabledRef.current) {
-      defiInfoBubbleProgress.setValue(isDefiInfoVisible ? 1 : 0)
-      return
-    }
 
-    const animation = Animated.timing(defiInfoBubbleProgress, {
-      toValue: isDefiInfoVisible ? 1 : 0,
-      duration: isDefiInfoVisible ? 180 : 140,
-      easing: isDefiInfoVisible
-        ? Easing.out(Easing.cubic)
-        : Easing.in(Easing.quad),
-      useNativeDriver: true
-    })
 
-    animation.start()
-
-    return () => animation.stop()
-  }, [defiInfoBubbleProgress, isDefiInfoVisible])
-
-  useEffect(() => {
-    if (reduceMotionEnabledRef.current) {
-      defiWithdrawInfoBubbleProgress.setValue(isDefiWithdrawInfoVisible ? 1 : 0)
-      return
-    }
-
-    const animation = Animated.timing(defiWithdrawInfoBubbleProgress, {
-      toValue: isDefiWithdrawInfoVisible ? 1 : 0,
-      duration: isDefiWithdrawInfoVisible ? 180 : 140,
-      easing: isDefiWithdrawInfoVisible
-        ? Easing.out(Easing.cubic)
-        : Easing.in(Easing.quad),
-      useNativeDriver: true
-    })
-
-    animation.start()
-
-    return () => animation.stop()
-  }, [defiWithdrawInfoBubbleProgress, isDefiWithdrawInfoVisible])
-
-  useEffect(() => {
-    if (reduceMotionEnabledRef.current) {
-      defiMarketInfoBubbleProgress.setValue(isDefiMarketInfoVisible ? 1 : 0)
-      return
-    }
-
-    const animation = Animated.timing(defiMarketInfoBubbleProgress, {
-      toValue: isDefiMarketInfoVisible ? 1 : 0,
-      duration: isDefiMarketInfoVisible ? 180 : 140,
-      easing: isDefiMarketInfoVisible
-        ? Easing.out(Easing.cubic)
-        : Easing.in(Easing.quad),
-      useNativeDriver: true
-    })
-
-    animation.start()
-
-    return () => animation.stop()
-  }, [defiMarketInfoBubbleProgress, isDefiMarketInfoVisible])
 
   useEffect(() => {
     if (reduceMotionEnabledRef.current) {
@@ -1966,9 +1628,6 @@ export function RothbitWalletScreen(): React.JSX.Element {
       defiSectionOpacity.stopAnimation()
       aiSectionOpacity.stopAnimation()
       settingsSectionOpacity.stopAnimation()
-      if (executeValidationTimeoutRef.current != null) {
-        clearTimeout(executeValidationTimeoutRef.current)
-      }
       if (referralCopyFeedbackTimeoutRef.current != null) {
         clearTimeout(referralCopyFeedbackTimeoutRef.current)
       }
@@ -1978,22 +1637,15 @@ export function RothbitWalletScreen(): React.JSX.Element {
   }, [defiSectionOpacity, aiSectionOpacity, settingsSectionOpacity])
 
   const selectSection = (nextSection: number): void => {
-    setIsDefiInfoVisible(false)
-    setIsDefiWithdrawInfoVisible(false)
-    setIsDefiMarketInfoVisible(false)
     setIsTokenizationMarketSelectorVisible(false)
     setIsTokenizationAffiliationInfoVisible(false)
     closeReferralCodesModal()
-    deactivateLiquidityFields()
     const currentSection = selectedSectionRef.current
 
     if (nextSection === currentSection || isSectionTransitioningRef.current) {
       return
     }
 
-    setDefiRealEstateSelection(emptySwapRealEstateSelection())
-    setLiquidityAmount('')
-    setIsExecuteValidationMessageVisible(false)
     setSelectedTokenizationMarketFilter(null)
     setSelectedTokenizationMarketCountry(null)
     setSelectedTokenizationMarketPlace(null)
@@ -2001,10 +1653,6 @@ export function RothbitWalletScreen(): React.JSX.Element {
     setTokenizationMarketCode('')
     setSelectedTokenizationCallDate(null)
     setSelectedTokenizationCallTime(null)
-    if (executeValidationTimeoutRef.current != null) {
-      clearTimeout(executeValidationTimeoutRef.current)
-      executeValidationTimeoutRef.current = null
-    }
     dismissSearch()
     selectedSectionRef.current = nextSection
     setSelectedSection(nextSection)
@@ -2496,14 +2144,6 @@ export function RothbitWalletScreen(): React.JSX.Element {
       style={styles.screen}
     >
       <View style={{ flex: 1, marginLeft: navigation.left, marginRight: navigation.right, marginBottom: navigation.bottom }}>
-      {renderOwnedRealEstatePicker('liquidity')}
-      <LiquidityWithdrawAmount visible={!!withdrawChoosing && withdrawChoosing === `${withdrawSnapshot?.account}:${withdrawSnapshot?.pool}`}
-        snapshot={withdrawSnapshot} percent={withdrawPercent} onPercent={setWithdrawPercent} price={liquidityPrice} ready={liquidityPortfolio.ready}
-        onClose={() => setWithdrawChoosing('')} onContinue={() => {
-          if (canRemoveLiquidity) { setWithdrawChoosing(''); setLiquidityAction('remove') }
-        }} />
-      <LiquidityReview request={liquidityRequest} visible={liquidityAction != null} onClose={() => setLiquidityAction(null)}
-        onConfirmed={() => setLiquidityRevision(value => value + 1)} />
       <View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
@@ -3263,15 +2903,7 @@ export function RothbitWalletScreen(): React.JSX.Element {
 
           {!swapShowingResult && renderOwnedRealEstatePicker('swap')}
           <ScrollView ref={swapScrollRef} style={{ flex: 1 }} contentContainerStyle={[styles.swapContent, swapShowingResult && styles.swapResultContent]} keyboardShouldPersistTaps="handled">
-            {/* Lo spazio del tasto viene fissato prima di mostrare le metriche; il pannello resta libero di espandersi. */}
-            <View key={fundSwapRoute ? swapLayoutKey : 'swap-default'}
-              onLayout={(event) => {
-                if (swapShowingResult || !fundSwapRoute || swapOperation.quote || (swapEstimatedAmount != null && fundSwap.metrics && swapLayout?.key === swapLayoutKey)) return
-                const height = event.nativeEvent.layout.height
-                setSwapLayout(current => current?.key === swapLayoutKey ? current : { key: swapLayoutKey, height })
-              }}
-              style={!swapShowingResult && fundSwapRoute && !swapOperation.quote && swapLayout?.key === swapLayoutKey
-                ? { height: swapLayout.height } : undefined}>
+            <View>
             {!swapShowingResult && <View style={[
               styles.swapPanel,
               (openSwapSelector != null || openSwapMarketSelector != null || openSwapNetworkSelector != null) && styles.swapPanelExpanded
@@ -3320,7 +2952,7 @@ export function RothbitWalletScreen(): React.JSX.Element {
               <Text accessibilityLiveRegion="polite" style={styles.swapBalance}>{swapBalance.label}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <TextInput
-                accessibilityLabel={`Importo ${fundSwapRoute && fundSwapDirection === 'tag-to-usdt' ? fundSwapCategory : swapFromAsset.symbol}`}
+                accessibilityLabel={`Importo ${swapFromAsset.symbol}`}
                 autoCorrect={false}
                 keyboardType="decimal-pad"
                 onChangeText={(value) => {
@@ -3465,26 +3097,7 @@ export function RothbitWalletScreen(): React.JSX.Element {
                 accessibilityLiveRegion="polite" numberOfLines={1} minimumFontScale={0.75} ellipsizeMode="tail" style={styles.swapEuroValue}>
                 {swapEuroText(swapToEuro)}
               </SwapValueText>
-              {fundSwapRoute && swapEstimatedAmount != null && fundSwap.metrics && swapLayout?.key === swapLayoutKey && <>
-                <Text accessibilityLabel={`Price Impact ${swapPercent((fundSwap.metrics?.priceImpact ?? null))}`}
-                  accessibilityHint="Scostamento rispetto al prezzo iniziale della pool, commissione pool inclusa"
-                  style={styles.swapPriceImpact}>
-                  Price Impact: {swapPercent((fundSwap.metrics?.priceImpact ?? null))}
-                </Text>
-                <View style={styles.swapDelta} accessible
-                  accessibilityLabel={`Delta attuale ${swapPercent((fundSwap.metrics?.deltaBefore ?? null), true)}, dopo lo swap ${swapPercent((fundSwap.metrics?.deltaAfter ?? null), true)}`}
-                  accessibilityHint="Scostamento del prezzo del TAG nella pool rispetto al suo valore intrinseco">
-                  <Text style={[styles.swapDeltaText, styles.swapDeltaValue]}>Delta:</Text>
-                  <Text style={[styles.swapDeltaText, styles.swapDeltaValue, { color: swapDeltaColor((fundSwap.metrics?.deltaBefore ?? null)), marginLeft: 3 }]}>
-                    {swapPercent((fundSwap.metrics?.deltaBefore ?? null), true)}
-                  </Text>
-                  <Text style={[styles.swapDeltaText, styles.swapDeltaArrow]}>→</Text>
-                  <Text style={[styles.swapDeltaText, styles.swapDeltaValue, { color: swapDeltaColor((fundSwap.metrics?.deltaAfter ?? null)) }]}>
-                    {swapPercent((fundSwap.metrics?.deltaAfter ?? null), true)}
-                  </Text>
-                </View>
-              </>}
-              {swapEstimatedAmount != null && !propertyConversionRoute && !fundSwapRoute && (
+              {swapEstimatedAmount != null && !propertyConversionRoute && (
                 <Text
                   accessibilityLabel="Price Impact 3%"
                   style={styles.swapPriceImpact}
@@ -3492,7 +3105,7 @@ export function RothbitWalletScreen(): React.JSX.Element {
                   Price Impact: 3%
                 </Text>
               )}
-              {swapEstimatedAmount != null && !fundSwapRoute && (
+              {swapEstimatedAmount != null && (
                 (swapFromAsset.id === 'usdt' && swapToAsset.id === 'real-estate') ||
                 (swapFromAsset.id === 'real-estate' && swapToAsset.id === 'usdt')
               ) && <View style={styles.swapDelta}>
@@ -3542,17 +3155,13 @@ export function RothbitWalletScreen(): React.JSX.Element {
             </View>}
             <View style={[styles.swapQuoteDetails, swapOperation.quote && styles.swapQuoteDetailsWithPreview]}>
             <View>
-              {fundSwapRoute ? <FundSwapDetails quote={fundSwap.quote} record={fundSwap.record}
-                busy={fundSwap.busy} preparing={fundSwap.preparing} error={swapNeedsRealEstateType ? '' : fundSwap.error} availability={swapAvailability}
-                walletAddress={fundSwap.address} amount={swapAmount} euroPerUsd={swapEuroPerUsd} direction={fundSwapDirection} category={fundSwapCategory}
-                copyText={async (value) => rothbitClipboard?.setStringAsync(value)} onReset={fundSwap.reset} /> :
               <PropertyConversionDetails quote={propertyConversion.quote} record={propertyConversion.record}
                 busy={propertyConversion.busy} preparing={propertyConversion.preparing}
                 error={swapNeedsRealEstateType ? '' : propertyConversion.error} availability={swapAvailability}
                 walletAddress={propertyConversion.address}
                 amount={swapAmount}
                 copyText={async (value) => rothbitClipboard?.setStringAsync(value)}
-                onReset={propertyConversion.reset} />}
+                onReset={propertyConversion.reset} />
             </View>
             {!swapShowingResult && !swapOperation.quote && <Text
               accessibilityLiveRegion="polite"
@@ -3659,7 +3268,7 @@ export function RothbitWalletScreen(): React.JSX.Element {
                     description={selectedRealEstateSection.id === 'my-properties'
                       ? MY_PROPERTIES_DESCRIPTION
                       : selectedRealEstateSection.id === 'real-estate-funds'
-                        ? REAL_ESTATE_FUNDS_DESCRIPTION : LIQUIDITY_MINING_DESCRIPTION}
+                        ? REAL_ESTATE_FUNDS_DESCRIPTION : REAL_ESTATE_FUNDS_DESCRIPTION}
                     copyAddress={async (address) => rothbitClipboard?.setStringAsync(address)}
                   />
                 ) : selectedWalletNetwork != null ? (
@@ -4022,21 +3631,6 @@ export function RothbitWalletScreen(): React.JSX.Element {
                               Fondi Real Estate
                             </Text>
                           </Pressable>
-                          <Pressable
-                            accessibilityLabel="Apri Liquidity Mining"
-                            accessibilityRole="button"
-                            onPress={() => setSelectedRealEstateSection(REAL_ESTATE_SECTIONS[2])}
-                            style={styles.walletAssetModalBitcoinCard}
-                          >
-                            <Text
-                              style={[
-                                styles.walletAssetModalBitcoinCardText,
-                                styles.walletAssetModalRealEstateCardText
-                              ]}
-                            >
-                              Liquidity Mining
-                            </Text>
-                          </Pressable>
                         </View>
                       </>
                     )}
@@ -4117,603 +3711,19 @@ export function RothbitWalletScreen(): React.JSX.Element {
         accessibilityElementsHidden={selectedSection !== 1}
         importantForAccessibility={selectedSection === 1 ? 'auto' : 'no-hide-descendants'}
         pointerEvents={selectedSection === 1 ? 'auto' : 'none'}
-        style={[
-          styles.defiSectionOverlay,
-          selectedSection === 1 && styles.activeSectionOverlay,
-          { opacity: defiSectionOpacity }
-        ]}
-      >
-        <ScrollView style={styles.defiDismissArea} keyboardShouldPersistTaps="handled"
-          removeClippedSubviews={false}
-          keyboardDismissMode="on-drag" onScrollBeginDrag={deactivateLiquidityFields}
-          contentContainerStyle={[styles.defiScrollContent, { paddingBottom: styles.bottomBar.height + styles.defiScrollContent.paddingBottom }]}>
-          <Pressable accessible={false} onPress={deactivateLiquidityFields} style={styles.defiContent}>
-          <Image source={BACKGROUND_IMAGE} style={styles.sectionBackgroundImage} />
-          <View
-            accessibilityRole="header"
-            style={styles.defiSectionTitleContainer}
-          >
-            <MaskedView
-              maskElement={
-                <Text numberOfLines={1} adjustsFontSizeToFit style={styles.defiSectionTitle}>Monetizza</Text>
-              }
-            >
-              <LinearGradient
-                colors={['#986515', '#F6D365', '#FFF0A6', '#D4AF37', '#8A5A08']}
-                locations={[0, 0.28, 0.5, 0.72, 1]}
-                start={{ x: 0, y: 0.7 }}
-                end={{ x: 1, y: 0.3 }}
-              >
-                <Text numberOfLines={1} adjustsFontSizeToFit
-                  onTextLayout={({ nativeEvent }) => {
-                    setDefiTitleWidth(nativeEvent.lines[0]?.width ?? 0)
-                  }}
-                  style={[styles.defiSectionTitle, { opacity: 0 }]}
-                >
-                  Monetizza
-                </Text>
-              </LinearGradient>
-            </MaskedView>
-          <View
-            style={[
-              styles.defiSectionTitleUnderline,
-              { width: defiTitleWidth }
-            ]}
-          />
-          </View>
-          <View
-            accessibilityLabel="Contenitore rendimento"
-            pointerEvents="box-none"
-            style={styles.defiEmptyCard}
-          >
-            <AnimatedPressable
-              accessibilityElementsHidden={!isDefiInfoVisible}
-              accessible={false}
-              importantForAccessibility={isDefiInfoVisible ? 'auto' : 'no-hide-descendants'}
-              onPress={(event) => event.stopPropagation()}
-              pointerEvents={isDefiInfoVisible ? 'auto' : 'none'}
-              style={[
-                styles.defiInfoBubble,
-                {
-                  opacity: defiInfoBubbleProgress,
-                  transform: [
-                    { translateX: 18 },
-                    {
-                      translateY: defiInfoBubbleProgress.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [2, -4]
-                      })
-                    },
-                    {
-                      scale: defiInfoBubbleProgress.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [0.96, 1]
-                      })
-                    }
-                  ]
-                }
-              ]}
-            >
-              <View
-                accessible
-                accessibilityLabel={`${DEFI_INFO_FIRST_PARAGRAPH_LINES.join(' ')} ${DEFI_INFO_SECOND_PARAGRAPH}`}
-                style={styles.defiSectionDescriptionContainer}
-              >
-                <View
-                  style={[
-                    styles.defiSectionDescriptionParagraph,
-                    styles.defiSectionDescriptionTextWidth,
-                    styles.defiSectionDescriptionFirstParagraph
-                  ]}
-                >
-                  {DEFI_INFO_FIRST_PARAGRAPH_LINES.map((line) => (
-                    <JustifiedTextLine key={line} text={line} />
-                  ))}
-                </View>
-                <View
-                  style={[
-                    styles.defiSectionDescriptionSpacedText,
-                    styles.defiSectionDescriptionTextWidth,
-                    styles.defiSectionDescriptionSecondParagraphWidth,
-                    styles.defiSectionDescriptionSecondParagraph
-                  ]}
-                >
-                  {DEFI_INFO_SECOND_PARAGRAPH.split(' ').map((word, index) => (
-                    <Text
-                      key={`${word}-${index}`}
-                      style={styles.defiSectionDescription}
-                    >
-                      {word}
-                    </Text>
-                  ))}
-                </View>
-              </View>
-              <View style={styles.defiInfoBubbleTail} />
-            </AnimatedPressable>
-              <GoldBorder
-                backgroundSource={BLUE_DEFI_IMAGE}
-                borderWidth={4}
-                style={styles.defiEmptyCardSurface}
-              >
-                <View
-                  accessible
-                  accessibilityLabel="Aggiungi Liquidità"
-                  accessibilityRole="header"
-                  style={styles.defiLiquidityTitleContainer}
-                >
-                  {BLACK_OUTLINE_OFFSETS.map(({ x, y }) => (
-                    <Text numberOfLines={1} adjustsFontSizeToFit
-                      accessible={false}
-                      key={`${x}-${y}`}
-                      style={[
-                        styles.defiEmptyCardTitleText,
-                        styles.defiLiquidityTitleText,
-                        styles.defiEmptyCardTitleOutline,
-                        { transform: [{ translateX: x }, { translateY: y }] }
-                      ]}
-                    >
-                      Aggiungi Liquidità
-                    </Text>
-                  ))}
-                  <MaskedView
-                    style={StyleSheet.absoluteFill}
-                    accessibilityElementsHidden
-                    importantForAccessibility="no-hide-descendants"
-                    maskElement={
-                      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.defiEmptyCardTitleText, styles.defiLiquidityTitleText]}>
-                        Aggiungi Liquidità
-                      </Text>
-                    }
-                  >
-                    <LinearGradient
-                      colors={['#986515', '#F6D365', '#FFF0A6', '#D4AF37', '#8A5A08']}
-                      locations={[0, 0.28, 0.5, 0.72, 1]}
-                      start={{ x: 0, y: 0.7 }}
-                      end={{ x: 1, y: 0.3 }}
-                      style={[styles.defiEmptyCardTitleGradient, StyleSheet.absoluteFill]}
-                    >
-                      <Text numberOfLines={1} adjustsFontSizeToFit
-                        accessible={false}
-                        style={[
-                          styles.defiEmptyCardTitleText,
-                        styles.defiLiquidityTitleText,
-                          styles.defiEmptyCardTitleTextPlaceholder
-                        ]}
-                      >
-                        Aggiungi Liquidità
-                      </Text>
-                    </LinearGradient>
-                  </MaskedView>
-                </View>
-              <View
-                accessibilityLabel="Importi liquidità"
-                style={styles.defiLiquidityFields}
-              >
-                <Pressable
-                  accessible={false}
-                  onPress={(event) => {
-                    event.stopPropagation()
-                    activateLiquidityField('usdt', usdtLiquidityInputRef)
-                  }}
-                  style={styles.defiLiquidityBlock}
-                >
-                  <Image
-                    source={BLUE_LIGHT_IMAGE}
-                    style={styles.defiLiquidityBlockBackground}
-                  />
-                  <View style={styles.defiLiquidityIconArea}>
-                    <Image
-                      source={USDT_LIQUIDITY_ICON}
-                      style={styles.defiLiquidityUsdtIcon}
-                    />
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0 }}
-                    onLayout={event => setLiquidityInputWidth(event.nativeEvent.layout.width)}>
-                  <TextInput
-                    accessibilityLabel="Importo USDT"
-                    inputMode="numeric"
-                    keyboardType="number-pad"
-                    onChangeText={(value) => {
-                      setLiquiditySource('usdt')
-                      setLiquidityAmount(formatLiquidityAmount(value))
-                    }}
-                    onFocus={() => {
-                      installStrictNumericFilter(usdtLiquidityInputRef.current)
-                    }}
-                    onBlur={() => {
-                      setActiveLiquidityField((currentField) => (
-                        currentField === 'usdt' ? null : currentField
-                      ))
-                    }}
-                    placeholder={liquiditySource === 'usdt' || liquidityAmount === '' ? '0' : ''}
-                    placeholderTextColor="#9AA3AD"
-                    pointerEvents={activeLiquidityField === 'usdt' ? 'auto' : 'none'}
-                    ref={usdtLiquidityInputRef}
-                    selectTextOnFocus
-                    showSoftInputOnFocus
-                    style={liquidityInputStyle}
-                    value={liquiditySource === 'usdt' ? liquidityAmount : ''}
-                  />
-                  {liquiditySource !== 'usdt' && liquidityAmount !== '' && (
-                    <Text pointerEvents="none" numberOfLines={1} adjustsFontSizeToFit
-                      style={[...liquidityInputStyle, { position: 'absolute', top: 0, bottom: 0, width: '100%' }]}
-                      accessibilityLabel={`Importo USDT ${liquidity.usdt}`}>
-                      {liquidity.usdt}
-                    </Text>
-                  )}
-                  </View>
-                  <Text numberOfLines={1} adjustsFontSizeToFit
-                    accessibilityLabel="Quantità USDT"
-                    style={styles.defiLiquidityCurrency}
-                  >
-                    USDT
-                  </Text>
-                </Pressable>
-
-                <View
-                  accessibilityLabel="Più"
-                  style={styles.defiLiquidityPlusContainer}
-                >
-                  <Text numberOfLines={1} adjustsFontSizeToFit
-                    pointerEvents="none"
-                    style={styles.defiLiquidityPlusShadow}
-                  >
-                    +
-                  </Text>
-                  <MaskedView
-                    pointerEvents="none"
-                    style={StyleSheet.absoluteFill}
-                    maskElement={
-                      <Text numberOfLines={1} adjustsFontSizeToFit style={styles.defiLiquidityPlus}>+</Text>
-                    }
-                  >
-                    <LinearGradient
-                      colors={[
-                        '#6F4E00',
-                        '#D4AF37',
-                        '#FFF3B0',
-                        '#B8860B',
-                        '#FFD96A',
-                        '#8A5A08'
-                      ]}
-                      end={{ x: 1, y: 0.35 }}
-                      locations={[0, 0.25, 0.43, 0.62, 0.8, 1]}
-                      start={{ x: 0, y: 0.65 }}
-                      style={StyleSheet.absoluteFill}
-                    />
-                  </MaskedView>
-                </View>
-
-                <Pressable
-                  accessible={false}
-                  onPress={(event) => {
-                    event.stopPropagation()
-                    activateLiquidityField('rothbit', rothbitLiquidityInputRef)
-                  }}
-                  style={styles.defiLiquidityBlock}
-                >
-                  <Image
-                    source={BLUE_LIGHT_IMAGE}
-                    style={styles.defiLiquidityBlockBackground}
-                  />
-                  <View style={styles.defiLiquidityIconArea}>
-                    <Pressable
-                      accessibilityHint="Mostra o nasconde la selezione del Immobiliare"
-                      accessibilityLabel="Apri selezione Immobiliare da Rothbit"
-                      accessibilityRole="button"
-                      onPress={(event) => {
-                        event.stopPropagation()
-                        toggleDefiMarketInfo()
-                      }}
-                      style={styles.defiMarketIconButton}
-                    >
-                      <Image
-                        source={ROTHBIT_ICON}
-                        style={styles.defiLiquidityRothbitIcon}
-                      />
-                    </Pressable>
-                    <Pressable
-                      accessibilityHint="Mostra la selezione del Immobiliare"
-                      accessibilityLabel="Seleziona Immobiliare"
-                      accessibilityRole="button"
-                      hitSlop={8}
-                      onPress={(event) => {
-                        event.stopPropagation()
-                        toggleDefiMarketInfo()
-                      }}
-                      style={styles.defiMarketDropdownButton}
-                    >
-                      <Animated.View
-                        style={[
-                          styles.defiMarketDropdownArrow,
-                          {
-                            transform: [{
-                              rotate: defiMarketInfoBubbleProgress.interpolate({
-                                inputRange: [0, 1],
-                                outputRange: ['0deg', '180deg']
-                              })
-                            }]
-                          }
-                        ]}
-                      >
-                        <View style={styles.defiMarketDropdownArrowShaft} />
-                        <View style={styles.defiMarketDropdownArrowLeftWing} />
-                        <View style={styles.defiMarketDropdownArrowRightWing} />
-                      </Animated.View>
-                    </Pressable>
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0 }}
-                    onLayout={event => setLiquidityInputWidth(event.nativeEvent.layout.width)}>
-                  <TextInput
-                    accessibilityLabel="Importo Immobiliare EUR"
-                    inputMode="numeric"
-                    keyboardType="number-pad"
-                    onChangeText={(value) => {
-                      setLiquiditySource('rothbit')
-                      setLiquidityAmount(formatLiquidityAmount(value))
-                    }}
-                    onFocus={() => {
-                      installStrictNumericFilter(rothbitLiquidityInputRef.current)
-                    }}
-                    onBlur={() => {
-                      setActiveLiquidityField((currentField) => (
-                        currentField === 'rothbit' ? null : currentField
-                      ))
-                    }}
-                    placeholder={liquiditySource === 'rothbit' || liquidityAmount === '' ? '0' : ''}
-                    placeholderTextColor="#9AA3AD"
-                    pointerEvents={activeLiquidityField === 'rothbit' ? 'auto' : 'none'}
-                    ref={rothbitLiquidityInputRef}
-                    selectTextOnFocus
-                    showSoftInputOnFocus
-                    style={liquidityInputStyle}
-                    value={liquiditySource === 'rothbit' ? liquidityAmount : ''}
-                  />
-                  {liquiditySource !== 'rothbit' && liquidityAmount !== '' && (
-                    <Text pointerEvents="none" numberOfLines={1} adjustsFontSizeToFit
-                      style={[...liquidityInputStyle, { position: 'absolute', top: 0, bottom: 0, width: '100%' }]}
-                      accessibilityLabel={`Importo Immobiliare EUR ${liquidity.realEstate}`}>
-                      {liquidity.realEstate}
-                    </Text>
-                  )}
-                  </View>
-                  <Text numberOfLines={1} adjustsFontSizeToFit
-                    accessibilityLabel="Valuta EUR"
-                    style={styles.defiLiquidityCurrency}
-                  >
-                    EUR
-                  </Text>
-                </Pressable>
-                <View style={styles.defiLiquiditySummary}>
-                  {!!liquidityError && liquidityError !== 'Liquidità non aggiornata' && <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: '#FF8888', fontSize: 13 }}>{liquidityError}</Text>}
-                  <Text numberOfLines={1} adjustsFontSizeToFit
-                    accessibilityLabel={`Totale ${liquidityTotal} euro`}
-                    style={styles.defiLiquidityTotal}
-                  >
-                    Totale: <Text style={styles.defiLiquidityTotalAmount}>
-                      {liquidityTotal} EUR
-                    </Text>
-                  </Text>
-                  <Text numberOfLines={1} adjustsFontSizeToFit
-                    accessibilityLabel={
-                      defiRealEstateReference === ''
-                        ? 'Immobiliare non selezionato'
-                        : defiRealEstateSelection.mode === 'single-property'
-                          ? `Immobile ${defiRealEstateSelection.ownedTokenCode}`
-                          : `Fondo ${defiRealEstateReference}`
-                    }
-                    style={styles.defiLiquidityMarket}
-                  >
-                    {defiRealEstateReference === ''
-                      ? 'Immobiliare: —'
-                      : defiRealEstateSelection.mode === 'single-property'
-                        ? `Immobile: ${defiRealEstateSelection.ownedTokenCode}`
-                        : `Fondo: ${defiRealEstateReference}`}
-                  </Text>
-                </View>
-              </View>
-
-              <Pressable
-                accessibilityHint={
-                  canExecuteLiquidity
-                    ? defiRealEstateSelection.mode === 'single-property' ? 'Prepara la conversione e il deposito di USDT e TAG' : 'Prepara il deposito di USDT e TAG'
-                    : 'Mostra i dati mancanti per aggiungere liquidità'
-                }
-                accessibilityLabel="Aggiungi"
-                accessibilityRole="button"
-                accessibilityState={{ disabled: !canExecuteLiquidity }}
-                onPress={handleExecuteLiquidityPress}
-                style={[
-                  styles.defiExecuteButton,
-                  styles.defiAddExecuteButton,
-                  !canExecuteLiquidity && styles.defiExecuteButtonDisabled
-                ]}
-              >
-                <Image
-                  resizeMode="cover"
-                  source={BLUE_LIGHT_IMAGE}
-                  style={styles.defiExecuteButtonBackground}
-                />
-                <View
-                  pointerEvents="none"
-                  style={styles.defiExecuteButtonInnerGlow}
-                />
-                <View style={styles.defiExecuteButtonTextContainer}>
-                  {BLACK_OUTLINE_OFFSETS.map(({ x, y }) => (
-                    <Text numberOfLines={1} adjustsFontSizeToFit
-                      accessible={false}
-                      key={`execute-outline-${x}-${y}`}
-                      style={[
-                        styles.defiExecuteButtonText,
-                        styles.defiExecuteButtonTextOutline,
-                        { transform: [{ translateX: x }, { translateY: y }] }
-                      ]}
-                    >
-                      Aggiungi
-                    </Text>
-                  ))}
-                  <Text numberOfLines={1} adjustsFontSizeToFit style={styles.defiExecuteButtonText}>Aggiungi</Text>
-                </View>
-              </Pressable>
-              {isExecuteValidationMessageVisible && (
-                <View
-                  accessibilityLiveRegion="polite"
-                  accessibilityRole="alert"
-                  pointerEvents="none"
-                  style={styles.defiExecuteValidationMessage}
-                >
-                  <Text style={styles.defiExecuteValidationMessageText}>
-                    Seleziona il Immobiliare e l’importo che vuoi investire.
-                  </Text>
-                </View>
-              )}
-              </GoldBorder>
-
-              <Pressable
-                accessibilityHint="Mostra o nasconde le informazioni sul rendimento"
-                accessibilityLabel="Informazioni sul rendimento"
-                accessibilityRole="button"
-                accessibilityState={{ expanded: isDefiInfoVisible }}
-                onPress={(event) => {
-                  event.stopPropagation()
-                  setIsDefiWithdrawInfoVisible(false)
-                  setIsDefiMarketInfoVisible(false)
-                  setIsDefiInfoVisible((isVisible) => !isVisible)
-                }}
-                style={styles.defiInfoButton}
-              >
-                <View style={styles.defiInfoCircle}>
-                  <Text numberOfLines={1} adjustsFontSizeToFit style={styles.defiInfoIcon}>i</Text>
-                </View>
-              </Pressable>
-          </View>
-          <View
-            accessibilityLabel="Contenitore ritiro liquidità"
-            pointerEvents="box-none"
-            style={styles.defiWithdrawCard}
-          >
-            <AnimatedPressable
-              accessibilityElementsHidden={!isDefiWithdrawInfoVisible}
-              accessible={false}
-              importantForAccessibility={isDefiWithdrawInfoVisible ? 'auto' : 'no-hide-descendants'}
-              onPress={(event) => event.stopPropagation()}
-              pointerEvents={isDefiWithdrawInfoVisible ? 'auto' : 'none'}
-              style={[
-                styles.defiInfoBubble,
-                styles.defiWithdrawInfoBubble,
-                {
-                  opacity: defiWithdrawInfoBubbleProgress,
-                  transform: [
-                    { translateX: 23 },
-                    {
-                      translateY: defiWithdrawInfoBubbleProgress.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [2, -4]
-                      })
-                    },
-                    {
-                      scale: defiWithdrawInfoBubbleProgress.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [0.96, 1]
-                      })
-                    }
-                  ]
-                }
-              ]}
-            >
-              <View
-                accessible
-                accessibilityLabel={DEFI_WITHDRAW_INFO_TEXT}
-                style={styles.defiWithdrawInfoTextContainer}
-              >
-                <Text style={styles.defiWithdrawInfoText}>{DEFI_WITHDRAW_INFO_TEXT}</Text>
-              </View>
-              <View style={styles.defiInfoBubbleTail} />
-            </AnimatedPressable>
-            <View>
-              <GoldBorder
-                backgroundSource={BLUE_DEFI_IMAGE}
-                borderWidth={4}
-                style={[
-                  styles.defiEmptyCardSurface,
-                  styles.defiWithdrawCardSurface
-                ]}
-              >
-                <View
-                  accessible
-                  accessibilityLabel="Rimuovi Liquidità"
-                  accessibilityRole="header"
-                  style={styles.defiLiquidityTitleContainer}
-                >
-                  {BLACK_OUTLINE_OFFSETS.map(({ x, y }) => (
-                    <Text numberOfLines={1} adjustsFontSizeToFit
-                      accessible={false}
-                      key={`withdraw-title-${x}-${y}`}
-                      style={[
-                        styles.defiEmptyCardTitleText,
-                        styles.defiLiquidityTitleText,
-                        styles.defiEmptyCardTitleOutline,
-                        { transform: [{ translateX: x }, { translateY: y }] }
-                      ]}
-                    >
-                      Rimuovi Liquidità
-                    </Text>
-                  ))}
-                  <MaskedView
-                    style={StyleSheet.absoluteFill}
-                    accessibilityElementsHidden
-                    importantForAccessibility="no-hide-descendants"
-                    maskElement={
-                      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.defiEmptyCardTitleText, styles.defiLiquidityTitleText]}>
-                        Rimuovi Liquidità
-                      </Text>
-                    }
-                  >
-                    <LinearGradient
-                      colors={['#986515', '#F6D365', '#FFF0A6', '#D4AF37', '#8A5A08']}
-                      locations={[0, 0.28, 0.5, 0.72, 1]}
-                      start={{ x: 0, y: 0.7 }}
-                      end={{ x: 1, y: 0.3 }}
-                      style={[styles.defiEmptyCardTitleGradient, StyleSheet.absoluteFill]}
-                    >
-                      <Text numberOfLines={1} adjustsFontSizeToFit
-                        accessible={false}
-                        style={[
-                          styles.defiEmptyCardTitleText,
-                        styles.defiLiquidityTitleText,
-                          styles.defiEmptyCardTitleTextPlaceholder
-                        ]}
-                      >
-                        Rimuovi Liquidità
-                      </Text>
-                    </LinearGradient>
-                  </MaskedView>
-                </View>
-                <LiquidityPosition snapshots={liquidityPortfolio.snapshots} selected={withdrawPool} onSelect={setWithdrawPool}
-                  removeButton={withdrawButton} ready={liquidityPortfolio.ready} price={liquidityPrice} />
-              </GoldBorder>
-            </View>
-            <Pressable
-              accessibilityHint="Mostra o nasconde le informazioni sul ritiro della liquidità"
-              accessibilityLabel="Informazioni sul ritiro della liquidità"
-              accessibilityRole="button"
-              accessibilityState={{ expanded: isDefiWithdrawInfoVisible }}
-              onPress={(event) => {
-                event.stopPropagation()
-                setIsDefiInfoVisible(false)
-                setIsDefiMarketInfoVisible(false)
-                setIsDefiWithdrawInfoVisible((isVisible) => !isVisible)
-              }}
-              style={styles.defiInfoButton}
-            >
-              <View style={styles.defiInfoCircle}>
-                <Text numberOfLines={1} adjustsFontSizeToFit style={styles.defiInfoIcon}>i</Text>
-              </View>
-            </Pressable>
-
-          </View>
+        style={[styles.defiSectionOverlay, selectedSection === 1 && styles.activeSectionOverlay, { opacity: defiSectionOpacity }]}>
+        <Image source={BACKGROUND_IMAGE} style={styles.sectionBackgroundImage} />
+        <View accessibilityRole="header" style={styles.defiSectionTitleContainer}>
+          <Text style={styles.defiSectionTitle}>Monetizza</Text>
+          <Text style={styles.conversionMarketNotice}>Gli scambi TAG e USDT avvengono su un mercato esterno.</Text>
+          <Pressable accessibilityRole="button" onPress={() => {
+            openSwap()
+            setSwapFromAsset(SWAP_ASSETS[3])
+            setSwapNetworkSelections({ from: null, to: null })
+          }}>
+            <Text style={styles.conversionMarketNotice}>Converti Property e TAG</Text>
           </Pressable>
-        </ScrollView>
+        </View>
       </Animated.View>
 
       <Animated.View
@@ -6702,6 +5712,11 @@ const styles = StyleSheet.create({
   defiAddExecuteButton: {
     marginTop: 20,
     marginBottom: 16
+  },
+  conversionMarketNotice: {
+    color: '#FFFFFF',
+    textAlign: 'center',
+    marginTop: 16
   },
   defiSectionTitleContainer: {
     position: 'absolute',

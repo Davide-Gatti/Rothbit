@@ -17,30 +17,13 @@ export type FundHolding = {
   address?: string; pool?: string; tokenBalance?: bigint; tokenSupply?: bigint; fundValue?: bigint
   valueEuro?: import('./walletSummary').Ratio; valueText?: string; notice?: string
 }
-export type LiquidityHolding = {
-  valueText?: string
-  positionText?: string
-  notice?: string
-  id: string
-  baseToken: string
-  propertyToken: string
-  initialValueUsd: number
-  currentValueUsd: number
-}
 export type RealEstatePortfolio = {
   'my-properties': readonly PropertyHolding[]
   'real-estate-funds': readonly FundHolding[]
-  'liquidity-mining': readonly LiquidityHolding[]
 }
 
 export function abbreviatePropertyAddress(address: string): string {
   return address.length > 12 ? `${address.slice(0, 5)}...${address.slice(-3)}` : address
-}
-
-export function liquidityYieldPercent(initial: number, current: number): number | null {
-  if (initial <= 0 || !Number.isFinite(initial) || !Number.isFinite(current)) return null
-  const result = ((current - initial) / initial) * 100
-  return Number.isFinite(result) ? result : null
 }
 
 export type OwnedRealEstateToken = {

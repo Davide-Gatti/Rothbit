@@ -6,9 +6,10 @@ import { loadTypescript } from './helpers/load-typescript.mjs'
 
 
 const model = await loadTypescript(new URL('../runtime/propertyConversion.ts', import.meta.url))
-const { sepoliaITA03A: deployed } = await loadTypescript(new URL('../runtime/ethereumDeployments.ts', import.meta.url))
+const { sepoliaConversionDeployments } = await loadTypescript(new URL('../runtime/ethereumDeployments.ts', import.meta.url))
 const addressValidation = await loadTypescript(new URL('../frontend/ethereumAddress.ts', import.meta.url))
 const parsing = await loadTypescript(new URL('../frontend/sellAmount.ts', import.meta.url))
+const deployed = { ...sepoliaConversionDeployments[0], usdt: '0xd077A400968890Eacc75cdc901F0356c943e4fDb' }
 const property = '0x9C2A46E7eD767C7bb6f7A5fF59a1F044B9f4210f'
 const address = '0xF692ff3297BC7f9a9D6b20Df10EE7dE97af5F492'
 const hash = '0x' + 'a'.repeat(64)
@@ -333,12 +334,12 @@ test('the reverse route estimates EUR without preparing fees, then requires the 
     try {
         redeem(app)
         await app.flush(); await app.advance(250)
-        assert.deepEqual(app.result.estimatedEuro, { numerator: 4491n, denominator: 50n })
+        assert.deepEqual(app.result.estimatedEuro, { numerator: 90n, denominator: 1n })
         assert.equal(app.result.quote, null)
         assert.equal(app.settings.quotes, 0)
         app.result.updateQuote(); await app.flush()
         assert.equal(app.result.quote.direction, 'tag-to-property')
-        assert.equal(app.result.quote.propertyAmount, 3992000000n)
+        assert.equal(app.result.quote.propertyAmount, 4000000000n)
         assert.equal(app.settings.sends, 0)
         app.props.fund = { ...app.props.fund, tokenBalance: 99999999n }
         await app.flush()

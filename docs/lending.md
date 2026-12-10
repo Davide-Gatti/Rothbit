@@ -15,7 +15,7 @@ Nei sorgenti Solidity i tipi condivisi si riferiscono a `LendingStorage.RiskConf
 e `LendingStorage.Reserve`; la codifica ABI resta la stessa.
 
 Il proxy trasparente deve chiamare `initialize` atomicamente con
-indirizzi verificati e due `RiskConfig`, nell'ordine TAG e USDT. Entrambi i token
+indirizzi verificati e due `RiskConfig`, nell'ordine TAG e USDT, seguiti dall’indirizzo del feed TAG/USD e dalla validità massima in secondi. Entrambi i token
 hanno 6 decimali. Il collegamento definitivo TAG → pool immobiliare non cambia.
 Non sono inclusi un deployment o parametri economici di produzione.
 
@@ -38,14 +38,15 @@ frazioni inferiori all'unità minima sono conservate. Non viene trattenuta alcun
 commissione di protocollo. Le donazioni dirette non aumentano quote o riserve.
 La relazione contabile per riserva è `lent = cash + borrowed + deficit`.
 
-USDT vale sempre 1 USD; TAG è valutato tramite il rapporto fra valore totale
-contabile e supply. Non sono prezzi di mercato né protezioni dal depeg USDT.
+USDT vale sempre 1 USD. Il prezzo TAG/USD è letto dal feed configurato tramite
+`AggregatorV3Interface` e si applica alla valutazione e alla liquidazione.
 Il valore delle garanzie e dei debiti è aggregato fra entrambe le riserve.
 `accountData` restituisce limite LTV, debito e health factor con scala 1e18;
 senza debito quest'ultimo vale `type(uint).max`. I prelievi con debito residuo
 devono rispettare LTV, anche se la posizione è ancora sopra la soglia di
 liquidazione. Un prezzo TAG invalido impedisce valutazioni con esposizione TAG,
-ma non impedisce depositi, rimborsi o coperture.
+mentre depositi, rimborsi, coperture e prelievi senza debito restano disponibili
+secondo le regole della pool.
 
 `liquidate(user, debtAsset, collateralAsset, maxRepay, minCollateralShares)` è
 permissionless sotto health factor 1, esclude autoliquidazioni e rispetta il
@@ -65,6 +66,26 @@ hanno garanzia di rimborso immediato o integrale durante un deficit.
 `coverDeficit(asset, amount)` versa volontariamente fondi senza ricevere quote;
 anche qui il massimo uint copre tutto il deficit. Non esiste un recupero
 amministrativo dei token depositati.
+
+## Configurazione dell’oracolo
+
+Su Sepolia, distribuisci `TagPriceFeed(owner, description, initialPrice)` con
+un prezzo positivo in USD per 1 TAG. Per esempio, per 0,82 USD usa `82000000`.
+Passa l’indirizzo del feed e `172800` secondi a `initialize`. Per un proxy
+già inizializzato, dopo l’upgrade il proprietario della pool configura gli stessi
+valori tramite `setTagPriceFeed(address,uint256)`.
+
+Per aggiornare il prezzo, chiama `setPrice(int256)` con il wallet proprietario
+del feed. Puoi usare `cast send "$TAG_PRICE_FEED" 'setPrice(int256)' 82000000
+--account "$TAG_PRICE_PUBLISHER" --rpc-url "$SEPOLIA_RPC_URL"`, con un account
+Cast configurato per Sepolia. Verifica l’esito leggendo `latestRoundData()`.
+Il prezzo resta valido per 48 ore dal timestamp di pubblicazione.
+
+Per passare a Chainlink, verifica che il proxy del feed riguardi lo stesso TAG/USD
+sulla rete della lending pool. Il proprietario chiama `setTagPriceFeed` con
+l’indirizzo verificato e la validità scelta in base alla frequenza di aggiornamento
+del nuovo feed. Il lending legge i decimali dal feed configurato.
+[Riferimento Chainlink](https://docs.chain.link/data-feeds/api-reference)
 
 Verifica locale: dalla cartella `contracts`, `forge test --match-contract
 LendingTest -vv`, quindi `forge test --summary`. I mock locali non certificano

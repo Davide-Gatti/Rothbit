@@ -77,7 +77,7 @@ whitelist, collegamenti pool/TAG/Property, categorie esatte, supply, saldo e val
 tramite RPC allo stesso blocco incluso (`latest`), senza attendere la finalizzazione. Il confronto delle categorie non normalizza
 maiuscole o spazi. I trasferimenti Property sono diretti dallo smart account,
 con commissioni USDT. La prima conferma di invii e conversioni avvia subito
-un aggiornamento di immobili, fondi, liquidità e totale. La logica economica dei contratti resta invariata.
+un aggiornamento di immobili, fondi e del totale del portafoglio.
 
 MoonPay conserva il modulo ufficiale e la firma URL separata sul backend.
 BTC usa Bitcoin; USDT si abilita solo per catalogo Ethereum mainnet, contratto,
@@ -86,11 +86,9 @@ per Sepolia. La vendita comunica al checkout la transactionHash Ethereum dopo
 la receipt riuscita, conservando anche userOperationHash. I flussi dimostrativi
 restano dimostrativi. [Guida MoonPay](backend/MOONPAY.md).
 
-## Liquidità USDT / TAG
+## Conversione Property ↔ TAG
 
-Monetizza integra deposito e ritiro della liquidità ITA03A su Sepolia, con
-preventivo USDT, conferma esplicita e posizioni reali. Vedi
-[flussi, limiti e test su fork](docs/LIQUIDITY.md).
+Il wallet usa il nuovo convertitore ITA03A su Sepolia per emettere TAG dalle quote Property depositate e riscattare TAG in quote Property. Il preventivo indica la quantità minima da ricevere e il massimo costo di rete in USDT. Gli scambi TAG ↔ USDT avvengono su un mercato esterno. [Contratti di conversione](contracts/README.md).
 
 ## Verifica
 

@@ -6,7 +6,7 @@ import {deployPool} from "./PoolProxy.sol";
 import {Test} from "forge-std/Test.sol";
 import {Property} from "../../src/Tokens/Property.sol";
 import {TAG as TAGToken} from "../../src/Tokens/TAG.sol";
-import {LiquidityPool} from "../../src/liquidityPool.sol";
+import {LiquidityPool} from "../../verification/legacy/liquidityPool.sol";
 
 
 /// @dev Solo contratti di produzione, distribuiti e finanziati tramite le loro API.

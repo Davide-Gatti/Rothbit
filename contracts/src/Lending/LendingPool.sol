@@ -5,7 +5,7 @@ import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IER
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
-import {ITAG} from "../interfaces/ITAG.sol";
+import {ITAG} from "../Interfaces/ITAG.sol";
 import {LendingAccounting} from "./LendingAccounting.sol";
 
 
@@ -36,31 +36,20 @@ contract LendingPool is LendingAccounting {
 
 
 
-    /// @notice Configura token, categoria e parametri delle due riserve una sola volta nel proxy.
+    /// @notice Configura token, categoria, riserve e oracolo una sola volta nel proxy.
     function initialize(
 
         address _usdt,
         address _tag,
         address _owner,
         RiskConfig calldata _tagRisk,
-        RiskConfig calldata _usdtRisk
+        RiskConfig calldata _usdtRisk,
+        address _tagPriceFeed,
+        uint _tagPriceMaxAge
 
     ) external initializer {
 
-        require(_usdt != _tag && _usdt.code.length > 0 && _tag.code.length > 0, "Invalid tokens");
-
-
-        require(IERC20Metadata(_usdt).decimals() == 6 && IERC20Metadata(_tag).decimals() == 6, "Invalid decimals");
-        address backing = ILendingTAG(_tag).pool();
-
-        require(backing.code.length > 0 && ILendingBacking(backing).TAG() == _tag, "Invalid backing pool");
-        string memory category = ITAG(_tag).getTAG();
-
-        require(
-
-            bytes(category).length > 0 && keccak256(bytes(category)) == keccak256(bytes(ILendingBacking(backing).poolTAG())),
-            "Category mismatch"
-        );
+        string memory category = checkTokens(_usdt, _tag);
         checkRiskConfig(_tagRisk);
         checkRiskConfig(_usdtRisk);
         __Ownable_init(_owner);
@@ -71,6 +60,54 @@ contract LendingPool is LendingAccounting {
         risk[_usdt] = _usdtRisk;
         reserves[_tag].updated = block.timestamp;
         reserves[_usdt].updated = block.timestamp;
+        configureTagPriceFeed(_tagPriceFeed, _tagPriceMaxAge);
+    }
+
+
+
+
+
+    function checkTokens(address _usdt, address _tag) private view returns(string memory category) {
+
+        require(_usdt != _tag && _usdt.code.length > 0 && _tag.code.length > 0, "Invalid tokens");
+
+
+        require(IERC20Metadata(_usdt).decimals() == 6 && IERC20Metadata(_tag).decimals() == 6, "Invalid decimals");
+        address backing = ILendingTAG(_tag).pool();
+
+        require(backing.code.length > 0 && ILendingBacking(backing).TAG() == _tag, "Invalid backing pool");
+        category = ITAG(_tag).getTAG();
+
+        require(
+
+            bytes(category).length > 0 && keccak256(bytes(category)) == keccak256(bytes(ILendingBacking(backing).poolTAG())),
+            "Category mismatch"
+        );
+    }
+
+
+
+
+
+    /// @notice Imposta un feed TAG/USD con prezzo valido e durata massima in secondi.
+    function setTagPriceFeed(address _feed, uint _maxAge) external onlyOwner {
+
+        configureTagPriceFeed(_feed, _maxAge);
+    }
+
+
+
+
+
+    function configureTagPriceFeed(address _feed, uint _maxAge) private {
+
+        readTagPrice(_feed, _maxAge);
+
+        address previousFeed = tagPriceFeed;
+        tagPriceFeed = _feed;
+        tagPriceMaxAge = _maxAge;
+
+        emit TagPriceFeedUpdated(previousFeed, _feed, _maxAge);
     }
 
 
@@ -297,16 +334,14 @@ contract LendingPool is LendingAccounting {
 
         require(healthFactor < 1e18, "Healthy position");
 
-        // Limita il rimborso sia al close factor sia alla garanzia disponibile.
-        uint repayAmount = Math.min(
+        (uint debtShares, uint repayAmount, uint collateralShares) = liquidationQuote(
 
-            _maxRepay,
-            liquidationRepayCap(_debtAsset, debtBalance(_user, _debtAsset))
+            _user, _debtAsset, _collateralAsset, _maxRepay
         );
 
-        uint collateralLimit = liquidationLimit(_user, _debtAsset, _collateralAsset);
-
-        uint requestedRepayment = Math.min(repayAmount, collateralLimit);
+        require(_maxRepay > 0 && userDebtShares[_user][_debtAsset] > 0, "Invalid repayment");
+        require(debtShares > 0, "Repayment too small");
+        require(collateralShares > 0 && collateralShares >= _minCollateralShares, "Invalid seizure");
 
 
         //&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
@@ -314,17 +349,9 @@ contract LendingPool is LendingAccounting {
 
         //𝐄𝐅𝐅𝐄𝐂𝐓𝐒
 
-        repayAmount = reduceDebt(_user, _debtAsset, requestedRepayment);
-
-        uint collateralShares = transferCollateralShares(
-
-            _user,
-            _debtAsset,
-            _collateralAsset,
-            repayAmount,
-            requestedRepayment == collateralLimit,
-            _minCollateralShares
-        );
+        applyDebtRepayment(_user, _debtAsset, debtShares, repayAmount);
+        userLendShares[_user][_collateralAsset] -= collateralShares;
+        userLendShares[msg.sender][_collateralAsset] += collateralShares;
 
 
         //&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
@@ -357,7 +384,7 @@ contract LendingPool is LendingAccounting {
         uint collateralValue = tokenValue(TAG, depositBalance(_user, TAG), false) + depositBalance(_user, USDT);
 
         require(collateralValue < debtValue, "Position solvent");
-        require(!hasLiquidation(_user, TAG, tagDebt) && !hasLiquidation(_user, USDT, usdtDebt), "Repayment available");
+        require(!hasLiquidation(_user, TAG) && !hasLiquidation(_user, USDT), "Repayment available");
 
         seizeResidualCollateral(_user, TAG);
         seizeResidualCollateral(_user, USDT);
@@ -423,31 +450,56 @@ contract LendingPool is LendingAccounting {
 
 
 
-    function liquidationRepayCap(address _asset, uint _debtAmount) private view returns(uint) {
+    /// @notice Calcola il rimborso effettivo e le quote da trasferire prima di modificare la posizione.
+    function liquidationQuote(
 
-        return Math.mulDiv(_debtAmount, risk[_asset].closeFactor, BPS, Math.Rounding.Ceil);
+        address _user,
+        address _debtAsset,
+        address _collateralAsset,
+        uint _maxRepay
+
+    ) private view returns(uint debtShares, uint repaid, uint collateralShares) {
+
+        uint debtAmount = debtBalance(_user, _debtAsset);
+        uint repayCap = Math.mulDiv(debtAmount, risk[_debtAsset].closeFactor, BPS, Math.Rounding.Ceil);
+        if (repayCap == 0 || _maxRepay == 0) {
+
+            return (0, 0, 0);
+        }
+        uint collateralLimit = liquidationLimit(_user, _debtAsset, _collateralAsset);
+        (debtShares, repaid) = debtRepayment(_user, _debtAsset, Math.min(Math.min(_maxRepay, repayCap), collateralLimit));
+        if (debtShares == 0) {
+
+            return (0, 0, 0);
+        }
+        uint availableShares = userLendShares[_user][_collateralAsset];
+
+        // Il residuo di arrotondamento passa al liquidatore solo se paga il limite effettivo.
+        collateralShares = repaid == collateralLimit
+            ? availableShares
+            : liquidationCollateralShares(_debtAsset, _collateralAsset, repaid)
+        ;
+
+        if (collateralShares > availableShares) {
+
+            collateralShares = 0;
+        }
     }
 
 
 
 
+    /// @notice Verifica il rimborso e il sequestro con lo stesso calcolo usato da liquidate.
+    function hasLiquidation(address _user, address _debtAsset) private view returns(bool) {
 
-    /// @notice Verifica se almeno una garanzia copre il rimborso di una quota di debito.
-    function hasLiquidation(address _user, address _debtAsset, uint _debtAmount) private view returns(bool) {
+        (,, uint tagShares) = liquidationQuote(_user, _debtAsset, TAG, type(uint).max);
+        if (tagShares > 0) {
 
-        if (_debtAmount == 0) {
-
-            return false;
+            return true;
         }
-        Reserve storage reserve = reserves[_debtAsset];
+        (,, uint usdtShares) = liquidationQuote(_user, _debtAsset, USDT, type(uint).max);
 
-        // È la soglia alla quale l'arrotondamento per difetto di reduceDebt brucia almeno una quota.
-        uint minimumRepayment = Math.ceilDiv(reserve.borrowed, reserve.debtShares);
-
-        return liquidationRepayCap(_debtAsset, _debtAmount) >= minimumRepayment
-            && (liquidationLimit(_user, _debtAsset, TAG) >= minimumRepayment
-                || liquidationLimit(_user, _debtAsset, USDT) >= minimumRepayment)
-        ;
+        return usdtShares > 0;
     }
 
 
@@ -484,55 +536,33 @@ contract LendingPool is LendingAccounting {
         uint collateralValue = tokenValue(_collateralAsset, depositBalance(_user, _collateralAsset), false);
 
         uint repayValueLimit = Math.mulDiv(collateralValue, BPS, BPS + risk[_collateralAsset].bonus);
-        return _debtAsset == USDT
-            ? repayValueLimit
-            : Math.mulDiv(repayValueLimit, IERC20(TAG).totalSupply(), ITAG(TAG).getValue())
-        ;
+        return tokenAmount(_debtAsset, repayValueLimit, Math.Rounding.Floor);
     }
 
 
 
 
 
-    /// @notice Trasferisce le quote di garanzia senza richiedere liquidità immediata del token.
-    function transferCollateralShares(
+    /// @notice Converte il pagamento effettivo e il bonus in quote di garanzia.
+    function liquidationCollateralShares(
 
-        address _user,
         address _debtAsset,
         address _collateralAsset,
-        uint _amount,
-        bool _exhausted,
-        uint _minimum
+        uint _amount
 
-    ) private returns(uint shares) {
+    ) private view returns(uint) {
 
+        uint seizedValue = Math.mulDiv(
+
+            tokenValue(_debtAsset, _amount, true),
+            BPS + risk[_collateralAsset].bonus,
+            BPS,
+            Math.Rounding.Ceil
+        );
+        uint collateralAmount = tokenAmount(_collateralAsset, seizedValue, Math.Rounding.Ceil);
         Reserve storage collateralReserve = reserves[_collateralAsset];
-        if (_exhausted) {
-            // Il limite di rimborso include tutta la garanzia, anche il residuo di arrotondamento.
-            shares = userLendShares[_user][_collateralAsset];
-        } else {
-            uint seizedValue = Math.mulDiv(
 
-                tokenValue(_debtAsset, _amount, true),
-                BPS + risk[_collateralAsset].bonus,
-                BPS,
-                Math.Rounding.Ceil
-            );
-            uint collateralAmount = _collateralAsset == USDT
-                ? seizedValue
-                : Math.mulDiv(seizedValue, IERC20(TAG).totalSupply(), ITAG(TAG).getValue(), Math.Rounding.Ceil)
-            ;
-            shares = Math.mulDiv(
-
-                collateralAmount,
-                collateralReserve.lendShares,
-                lenderAssets(collateralReserve),
-                Math.Rounding.Ceil
-            );
-        }
-        require(shares > 0 && shares >= _minimum && shares <= userLendShares[_user][_collateralAsset], "Invalid seizure");
-        userLendShares[_user][_collateralAsset] -= shares;
-        userLendShares[msg.sender][_collateralAsset] += shares;
+        return Math.mulDiv(collateralAmount, collateralReserve.lendShares, lenderAssets(collateralReserve), Math.Rounding.Ceil);
     }
 
 

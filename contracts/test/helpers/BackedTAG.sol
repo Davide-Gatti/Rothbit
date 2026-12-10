@@ -4,7 +4,7 @@ pragma solidity ^0.8.31;
 import {Vm} from "forge-std/Vm.sol";
 import {Property} from "../../src/Tokens/Property.sol";
 import {TAG} from "../../src/Tokens/TAG.sol";
-import {LiquidityPool} from "../../src/liquidityPool.sol";
+import {LiquidityPool} from "../../verification/legacy/liquidityPool.sol";
 
 /// @dev Crea i TAG delle fixture solo tramite deposito reale di una proprietà separata.
 abstract contract BackedTAG {

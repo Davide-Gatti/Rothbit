@@ -2,23 +2,29 @@ import { Interface } from 'ethers'
 import { isValidEthereumAddress } from '../frontend/ethereumAddress'
 import { parseSellAmount } from '../frontend/sellAmount'
 import { ratio, type Ratio } from '../frontend/walletSummary'
-import { sepoliaITA03A } from './ethereumDeployments'
+import { sepoliaConversionDeployments } from './ethereumDeployments'
 import { ethereumChainId, validateEndpoint, type RothbitWalletConfig, type WalletNetwork } from './walletConfig'
 import { isEthereumFeeRejected, type SubmissionJournal } from './ethereumSubmission'
 import type { createWalletOperations, WalletTransactionStatus } from './walletOperations'
 
 
-// ABI delle chiamate e dell'evento presenti nell'artefatto LiquidityPool di ITA03A.
+// ABI del contratto di conversione.
 export const conversionAbi = new Interface([
     'function TAGtoProperty(address,uint256,uint256)',
-    'event TAGConvertedToProperty(address indexed user,address indexed property,uint256 tagAmount,uint256 propertyAmount,uint256 feeTAG)',
-    'function propertyToTAG(address,uint256)', 'function approve(address,uint256) returns (bool)',
+    'event TAGConvertedToProperty(address indexed user,address indexed property,uint256 tagAmount,uint256 propertyAmount)',
+    'function propertyToTAG(address,uint256,uint256)', 'function approve(address,uint256) returns (bool)',
     'function allowance(address,address) view returns (uint256)',
     'function allowedProperties(address) view returns (bool)', 'function depositedProperties(address) view returns (uint256)',
-    'function poolTAG() view returns (string)', 'function TAG() view returns (address)', 'function USDT() view returns (address)',
+    'function poolTAG() view returns (string)', 'function TAG() view returns (address)',
     'function getTAG() view returns (string)', 'function pool() view returns (address)',
     'function balanceOf(address) view returns (uint256)', 'function totalSupply() view returns (uint256)',
     'function getValue() view returns (uint256)', 'function decimals() view returns (uint8)',
+    'event PropertyConvertedToTAG(address indexed user,address indexed property,uint256 propertyAmount,uint256 tagAmount)'
+])
+
+
+const legacyConversionEvents = new Interface([
+    'event TAGConvertedToProperty(address indexed user,address indexed property,uint256 tagAmount,uint256 propertyAmount,uint256 feeTAG)',
     'event PropertyConvertedToTAG(address indexed user,address indexed property,uint256 propertyAmount,uint256 tagAmount,uint256 feeTAG)'
 ])
 
@@ -65,9 +71,11 @@ export class PropertyUnavailableError extends Error {
 
 export function conversionPool(network: WalletNetwork, category: string, configuration: RothbitWalletConfig) {
 
-    const deployed = sepoliaITA03A
-    if (network !== 'testnet' || category !== deployed.category || !configuration.ethereum?.pools?.some(pool =>
-        pool.category === category && sameAddress(pool.address, deployed.pool) && pool.deploymentBlock === deployed.deploymentBlock)) {
+    const deployed = sepoliaConversionDeployments.find(deployment =>
+        deployment.chainId === ethereumChainId(network) && category === deployment.category &&
+        configuration.ethereum?.pools?.some(pool => pool.category === category && sameAddress(pool.address, deployment.pool) &&
+            pool.deploymentBlock === deployment.deploymentBlock))
+    if (!deployed) {
         throw new Error('Conversione non disponibile: nessun deployment verificato per questa categoria e rete')
     }
     return deployed
@@ -109,13 +117,13 @@ export async function readConversionState(network: WalletNetwork, address: strin
         if (redemptionDeposit !== undefined && BigInt(redemptionDeposit) <= 0n) throw new PropertyUnavailableError()
         const allowed = await call(deployed.pool, 'allowedProperties', [property])
         if (direction === 'tag-to-property' && allowed !== true) throw new PropertyUnavailableError()
-        const [poolCategory, tag, usdt, propertyCategory, propertyPool, tagCategory, tagPool] = await Promise.all([
-            call(deployed.pool, 'poolTAG'), call(deployed.pool, 'TAG'), call(deployed.pool, 'USDT'),
+        const [poolCategory, tag, propertyCategory, propertyPool, tagCategory, tagPool] = await Promise.all([
+            call(deployed.pool, 'poolTAG'), call(deployed.pool, 'TAG'),
             call(property, 'getTAG'), call(property, 'pool'),
             call(deployed.tag, 'getTAG'), call(deployed.tag, 'pool')
         ])
         if (poolCategory !== category || propertyCategory !== category || tagCategory !== category || allowed !== true ||
-            !sameAddress(tag, deployed.tag) || !sameAddress(usdt, deployed.usdt) ||
+            !sameAddress(tag, deployed.tag) ||
             !sameAddress(propertyPool, deployed.pool) || !sameAddress(tagPool, deployed.pool)) {
             if (direction === 'tag-to-property') throw new PropertyUnavailableError()
             throw new Error('Immobile non autorizzato o categoria e collegamenti incompatibili con il fondo')
@@ -124,7 +132,7 @@ export async function readConversionState(network: WalletNetwork, address: strin
             call(direction === 'tag-to-property' ? tag : property, 'balanceOf', [address]), call(property, 'totalSupply'), call(property, 'getValue'), call(property, 'decimals'),
             call(tag, 'totalSupply'), call(tag, 'getValue'), call(tag, 'decimals'),
             redemptionDeposit ?? call(deployed.pool, 'depositedProperties', [property]),
-            call(direction === 'tag-to-property' ? tag : property, 'allowance', [address, deployed.pool])
+            direction === 'tag-to-property' ? 0n : call(property, 'allowance', [address, deployed.pool])
         ])
         if (Number(decimals) !== 6 || Number(tagDecimals) !== 6) throw new Error('Decimali Property o TAG incompatibili')
         return { property, pool: deployed.pool, tag, category, balance: BigInt(balance), supply: BigInt(supply), value: BigInt(value),
@@ -185,9 +193,9 @@ export function estimatePropertyDeposit(state: ConversionState, propertyAmount: 
     const collateral = propertyAmount * state.value / state.supply
     if ((state.tagSupply === 0n) !== (state.tagValue === 0n)) throw new Error('Valutazione TAG non valida')
     const tagAmount = state.tagSupply === 0n ? collateral : collateral * state.tagSupply / state.tagValue
-    const feeTAG = state.tagSupply === 0n ? 0n : tagAmount * 2n / 1000n
+    const feeTAG = 0n
     if (tagAmount <= 0n) throw new Error('Importo troppo piccolo per ricevere TAG')
-    const netTAG = tagAmount - feeTAG
+    const netTAG = tagAmount
     const newValue = state.tagValue + (state.deposited + propertyAmount) * state.value / state.supply - state.deposited * state.value / state.supply
     const euro = ratio(netTAG * newValue * euroPerUsd.numerator, (state.tagSupply + tagAmount) * 1000000n * euroPerUsd.denominator)
     const maximum = state.balance * state.value * euroPerUsd.numerator * 100n / (state.supply * 1000000n * euroPerUsd.denominator)
@@ -206,7 +214,7 @@ export function estimateTAGConversion(state: ConversionState, amount: string, eu
 }
 
 
-// Il batch USDT -> immobile converte una quantità TAG garantita, senza usare il saldo preesistente.
+// Il riscatto brucia l’intero importo TAG selezionato.
 export function estimateTAGRedemption(state: ConversionState, tagAmount: bigint, euroPerUsd: Ratio) {
 
     if (state.deposited <= 0n) throw new PropertyUnavailableError()
@@ -215,8 +223,8 @@ export function estimateTAGRedemption(state: ConversionState, tagAmount: bigint,
         state.poolPropertyBalance === undefined || state.poolPropertyBalance < 0n ||
         euroPerUsd.numerator <= 0n || euroPerUsd.denominator <= 0n) throw new Error('Importo o valutazione del fondo non valido')
     if (tagAmount <= 0n || tagAmount > state.balance) throw new Error('Importo superiore al saldo TAG o troppo piccolo')
-    const feeTAG = tagAmount * 2n / 1000n
-    const netTAG = tagAmount - feeTAG
+    const feeTAG = 0n
+    const netTAG = tagAmount
     const collateral = netTAG * state.tagValue / state.tagSupply
     let propertyAmount = collateral * state.supply / state.value
     if (propertyAmount > state.deposited) throw new Error('Quote dell’immobile insufficienti nel fondo')
@@ -237,28 +245,25 @@ export function estimateTAGRedemption(state: ConversionState, tagAmount: bigint,
 
 export function tagConversionCalls(state: ConversionState, tagAmount: bigint, minPropertyAmount: bigint): ConversionCall[] {
 
-    const feeTAG = tagAmount * 2n / 1000n
-    return [
-        ...(state.allowance < feeTAG ? [{ to: state.tag, value: 0n,
-            data: conversionAbi.encodeFunctionData('approve', [state.pool, feeTAG]) }] : []),
-        { to: state.pool, value: 0n, data: conversionAbi.encodeFunctionData('TAGtoProperty', [state.property, tagAmount, minPropertyAmount]) }
-    ]
+    return [{ to: state.pool, value: 0n,
+        data: conversionAbi.encodeFunctionData('TAGtoProperty', [state.property, tagAmount, minPropertyAmount]) }]
+
 }
 
 
 function quoteCalls(state: ConversionState, quote: Pick<ConversionQuote, 'direction' | 'tagAmount' | 'propertyAmount'>) {
 
     return quote.direction === 'tag-to-property' ? tagConversionCalls(state, quote.tagAmount, quote.propertyAmount)
-        : conversionCalls(state, quote.propertyAmount)
+        : conversionCalls(state, quote.propertyAmount, quote.tagAmount)
 }
 
 
-export function conversionCalls(state: ConversionState, propertyAmount: bigint): ConversionCall[] {
+export function conversionCalls(state: ConversionState, propertyAmount: bigint, minTAGAmount: bigint): ConversionCall[] {
 
     return [
         ...(state.allowance < propertyAmount ? [{ to: state.property, value: 0n,
             data: conversionAbi.encodeFunctionData('approve', [state.pool, propertyAmount]) }] : []),
-        { to: state.pool, value: 0n, data: conversionAbi.encodeFunctionData('propertyToTAG', [state.property, propertyAmount]) }
+        { to: state.pool, value: 0n, data: conversionAbi.encodeFunctionData('propertyToTAG', [state.property, propertyAmount, minTAGAmount]) }
     ]
 }
 
@@ -269,14 +274,14 @@ function receivedTokens(record: ConversionRecord, receipt: unknown): string | un
     for (const log of logs ?? []) {
         if (!sameAddress(log.address, record.pool)) continue
         try {
-            const event = conversionAbi.parseLog(log)
+            const event = conversionAbi.parseLog(log) ?? legacyConversionEvents.parseLog(log)
             if (record.direction === 'tag-to-property' && event?.name === 'TAGConvertedToProperty' &&
                 sameAddress(event.args.user, record.account) && sameAddress(event.args.property, record.property) &&
-                event.args.tagAmount === BigInt(record.tagAmount!) && event.args.feeTAG === BigInt(record.feeTAG!) &&
+                event.args.tagAmount === BigInt(record.tagAmount!) && (event.args.length === 5 ? event.args.feeTAG : 0n) === BigInt(record.feeTAG!) &&
                 event.args.propertyAmount >= BigInt(record.propertyAmount)) return event.args.propertyAmount.toString()
             if (record.direction !== 'tag-to-property' && event?.name === 'PropertyConvertedToTAG' && sameAddress(event.args.user, record.account) &&
                 sameAddress(event.args.property, record.property) && event.args.propertyAmount === BigInt(record.propertyAmount)) {
-                return (event.args.tagAmount - event.args.feeTAG).toString()
+                return (event.args.tagAmount - (event.args.length === 5 ? event.args.feeTAG : 0n)).toString()
             }
         } catch { /* Gli altri eventi della transazione non descrivono la conversione selezionata. */ }
     }

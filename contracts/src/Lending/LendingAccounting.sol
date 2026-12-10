@@ -2,8 +2,7 @@
 pragma solidity ^0.8.31;
 
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
-import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {ITAG} from "../interfaces/ITAG.sol";
+import {AggregatorV3Interface} from "./AggregatorV3Interface.sol";
 import {LendingStorage} from "./LendingStorage.sol";
 
 
@@ -252,7 +251,7 @@ abstract contract LendingAccounting is LendingStorage {
 
 
 
-    /// @notice Calcola il controvalore USD a 6 decimali: USDT vale 1 USD, TAG segue il valore contabile.
+    /// @notice Calcola il controvalore USD a 6 decimali. USDT vale 1 USD.
     function tokenValue(
 
         address _asset,
@@ -265,12 +264,47 @@ abstract contract LendingAccounting is LendingStorage {
 
             return _amount;
         }
-        uint tagSupply = IERC20(TAG).totalSupply();
+        (uint price, uint scale) = readTagPrice(tagPriceFeed, tagPriceMaxAge);
+        return Math.mulDiv(_amount, price, scale, _roundUp ? Math.Rounding.Ceil : Math.Rounding.Floor);
+    }
 
-        uint tagValue = ITAG(TAG).getValue();
 
-        require(tagSupply > 0 && tagValue > 0, "Invalid TAG valuation");
-        return Math.mulDiv(_amount, tagValue, tagSupply, _roundUp ? Math.Rounding.Ceil : Math.Rounding.Floor);
+
+
+
+    /// @notice Converte un valore USD a 6 decimali nelle unità minime del token.
+    function tokenAmount(
+
+        address _asset,
+        uint _value,
+        Math.Rounding _rounding
+
+    ) internal view returns(uint) {
+
+        if (_value == 0 || _asset == USDT) {
+
+            return _value;
+        }
+        (uint price, uint scale) = readTagPrice(tagPriceFeed, tagPriceMaxAge);
+        return Math.mulDiv(_value, scale, price, _rounding);
+    }
+
+
+
+
+
+    function readTagPrice(address _feed, uint _maxAge) internal view returns(uint price, uint scale) {
+
+        require(_feed.code.length > 0 && _maxAge > 0, "Invalid TAG price feed");
+
+        (uint80 roundId, int256 answer,, uint updatedAt,) = AggregatorV3Interface(_feed).latestRoundData();
+        require(roundId > 0 && answer > 0 && updatedAt > 0 && updatedAt <= block.timestamp, "Invalid TAG price");
+        require(block.timestamp - updatedAt <= _maxAge, "Stale TAG price");
+
+        uint8 decimals = AggregatorV3Interface(_feed).decimals();
+        require(decimals <= 77, "Invalid feed decimals");
+
+        return (uint(answer), 10 ** uint(decimals));
     }
 
 
@@ -286,29 +320,52 @@ abstract contract LendingAccounting is LendingStorage {
 
     ) internal returns(uint amount) {
 
+        require(_maximum > 0 && userDebtShares[_user][_asset] > 0, "Invalid repayment");
+        uint sharesToBurn;
+        (sharesToBurn, amount) = debtRepayment(_user, _asset, _maximum);
+
+        require(sharesToBurn > 0, "Repayment too small");
+        applyDebtRepayment(_user, _asset, sharesToBurn, amount);
+    }
+
+
+
+
+    /// @notice Calcola le quote coperte dal massimo e l’importo effettivo da incassare.
+    function debtRepayment(
+
+        address _user,
+        address _asset,
+        uint _maximum
+
+    ) internal view returns(uint shares, uint amount) {
+
+        uint userShares = userDebtShares[_user][_asset];
+        if (_maximum == 0 || userShares == 0) {
+
+            return (0, 0);
+        }
+        Reserve storage reserve = reserves[_asset];
+
+        uint debtAmount = Math.mulDiv(userShares, reserve.borrowed, reserve.debtShares, Math.Rounding.Ceil);
+        shares = _maximum >= debtAmount
+            ? userShares
+            : Math.mulDiv(_maximum, reserve.debtShares, reserve.borrowed)
+        ;
+        amount = Math.mulDiv(shares, reserve.borrowed, reserve.debtShares, Math.Rounding.Ceil);
+    }
+
+
+
+
+    function applyDebtRepayment(address _user, address _asset, uint _shares, uint _amount) internal {
 
         Reserve storage reserve = reserves[_asset];
 
-        uint debtAmount = debtBalance(_user, _asset);
-        require(_maximum > 0 && debtAmount > 0, "Invalid repayment");
-
-
-        //------------------------------------------------------------------------------------------
-
-
-        // Non brucia più quote di quelle coperte dal rimborso massimo.
-        uint sharesToBurn = _maximum >= debtAmount
-            ? userDebtShares[_user][_asset]
-            : Math.mulDiv(_maximum, reserve.debtShares, reserve.borrowed)
-        ;
-
-        require(sharesToBurn > 0, "Repayment too small");
-        amount = Math.mulDiv(sharesToBurn, reserve.borrowed, reserve.debtShares, Math.Rounding.Ceil);
-
         // Aggiorna il debito e la liquidità; il chiamante gestisce il trasferimento.
-        userDebtShares[_user][_asset] -= sharesToBurn;
-        reserve.debtShares -= sharesToBurn;
-        reserve.borrowed -= amount;
-        reserve.cash += amount;
+        userDebtShares[_user][_asset] -= _shares;
+        reserve.debtShares -= _shares;
+        reserve.borrowed -= _amount;
+        reserve.cash += _amount;
     }
 }

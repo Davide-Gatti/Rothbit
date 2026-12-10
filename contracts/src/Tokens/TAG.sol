@@ -4,7 +4,8 @@ pragma solidity ^0.8.31;
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
-import {ITAG} from "../interfaces/ITAG.sol";
+import {ITAG} from "../Interfaces/ITAG.sol";
+import {TokenFeeHistory} from "./TokenFeeHistory.sol";
 
 
 interface ITAGPool {
@@ -13,7 +14,7 @@ interface ITAGPool {
 }
 
 
-contract TAG is ERC20, Ownable2Step, ITAG {
+contract TAG is TokenFeeHistory, Ownable2Step, ITAG {
 
 
     /// @notice Nessuna emissione al deploy: i TAG nascono dai depositi di collaterale nel pool.
@@ -86,6 +87,7 @@ contract TAG is ERC20, Ownable2Step, ITAG {
 
         uint previousValue = value;
         value = _value;
+        recordFeeValue(_value);
 
         emit ValueUpdated(previousValue, _value);
     }

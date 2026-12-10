@@ -3,13 +3,12 @@ import React, { useEffect, useRef, useState } from 'react'
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native'
 import { usdAsEur } from './currency'
 import {
-  abbreviatePropertyAddress, liquidityYieldPercent,
-  type PropertyHolding, type FundHolding, type LiquidityHolding, type RealEstatePortfolio
+  abbreviatePropertyAddress,
+  type PropertyHolding, type FundHolding, type RealEstatePortfolio
 } from './realEstate'
 
 type CopyAddress = (address: string) => Promise<boolean | undefined>
 const percent = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 })
-const signedPercent = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2, signDisplay: 'exceptZero' })
 
 function Card({ children }: { children: React.ReactNode }) {
     const styles = useResponsiveStyles(designStyles)
@@ -79,25 +78,6 @@ export function FundHoldingCard({ item }: { item: FundHolding }) {
   </View></Card>
 }
 
-export function LiquidityHoldingCard({ item }: { item: LiquidityHolding }) {
-    const styles = useResponsiveStyles(designStyles)
-
-  const yieldPercent = liquidityYieldPercent(item.initialValueUsd, item.currentValueUsd)
-  return <Card><View style={styles.liquidity}>
-    <Text style={[styles.text, styles.pair]}>{item.baseToken} / {item.propertyToken}</Text>
-    {item.valueText ? <View style={styles.values}>
-      <Text style={[styles.text, styles.value]}>{item.valueText}</Text>
-      <Text style={styles.text}>{item.positionText}</Text>
-      {!!item.notice && <Text style={styles.text}>{item.notice}</Text>}
-    </View> : <View style={styles.values}>
-      <Text style={[styles.text, styles.value]}>{usdAsEur(item.initialValueUsd)}</Text>
-      <Text accessible={false} style={styles.text}>→</Text>
-      <Text style={[styles.text, styles.value]}>{usdAsEur(item.currentValueUsd)}</Text>
-      <Text style={[styles.text, styles.value]}>{yieldPercent == null ? '—' : `(${signedPercent.format(yieldPercent)}%)`}</Text>
-    </View>}
-  </View></Card>
-}
-
 type Props = {
   portfolio: RealEstatePortfolio
   section: keyof RealEstatePortfolio
@@ -109,7 +89,6 @@ type Props = {
 const emptyMessages = {
   'my-properties': 'Non possiedi ancora immobili tokenizzati.',
   'real-estate-funds': 'Non possiedi ancora quote di fondi immobiliari.',
-  'liquidity-mining': 'Non hai posizioni di liquidity mining.'
 }
 
 export function RealEstateHoldings({ portfolio, section, title, description, copyAddress, notice }: Props) {
@@ -136,8 +115,6 @@ export function RealEstateHoldings({ portfolio, section, title, description, cop
       renderItem={({ item }) => <PropertyHoldingCard item={item} copyAddress={copyAddress} />} />
     case 'real-estate-funds': return <FlatList {...common} data={portfolio[section]}
       renderItem={({ item }) => <FundHoldingCard item={item} />} />
-    case 'liquidity-mining': return <FlatList {...common} data={portfolio[section]}
-      renderItem={({ item }) => <LiquidityHoldingCard item={item} />} />
   }
 }
 

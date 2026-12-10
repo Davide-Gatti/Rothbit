@@ -37,7 +37,6 @@ function find(element, type) {
 const portfolio = {
   'my-properties': [{ id: 'same-id', code: '#PROPERTY', valueUsd: 200, address: 'actual-address', sharePercent: 20 }],
   'real-estate-funds': [{ id: 'same-id', code: '#FUND', valueUsd: 100 }],
-  'liquidity-mining': [{ id: 'deposited-position' }]
 }
 
 const { FundHoldingCard, PropertyHoldingCard } = load('RealEstateHoldings')
@@ -92,7 +91,7 @@ test('back returns to categories, close cancels, and lists handle empty or growi
 
 test('source operations use the owned picker while the swap destination retains market selection', () => {
   const screen = readFileSync(new URL('../frontend/RothbitWalletScreen.tsx', import.meta.url), 'utf8')
-  for (const target of ['send', 'liquidity']) assert.ok(screen.includes(`{renderOwnedRealEstatePicker('${target}')}`))
+  assert.ok(screen.includes("{renderOwnedRealEstatePicker('send')}"))
   assert.ok(screen.includes("{!swapShowingResult && renderOwnedRealEstatePicker('swap')}"))
   assert.ok(screen.includes("renderSwapRealEstateMarketSelector('to')"))
   assert.ok(!screen.includes("renderSwapRealEstateMarketSelector('from')"))

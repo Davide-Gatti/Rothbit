@@ -5,7 +5,7 @@ import {deployPool, poolAdmin} from "../helpers/PoolProxy.sol";
 import {Test} from "forge-std/Test.sol";
 import {Property} from "../../src/Tokens/Property.sol";
 import {TAG} from "../../src/Tokens/TAG.sol";
-import {LiquidityPool} from "../../src/liquidityPool.sol";
+import {LiquidityPool} from "../../verification/legacy/liquidityPool.sol";
 import {Initializable} from "@openzeppelin/contracts/proxy/utils/Initializable.sol";
 import {ITransparentUpgradeableProxy} from "@openzeppelin/contracts/proxy/transparent/TransparentUpgradeableProxy.sol";
 import {ProxyAdmin} from "@openzeppelin/contracts/proxy/transparent/ProxyAdmin.sol";

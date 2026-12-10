@@ -4,8 +4,8 @@ pragma solidity ^0.8.31;
 import {Vm} from "forge-std/Vm.sol";
 import {Test} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {PropertySwapBalanceGuard} from "../src/PropertySwapBalanceGuard.sol";
-import {LiquidityPool} from "../src/liquidityPool.sol";
+import {PropertySwapBalanceGuard} from "../verification/legacy/PropertySwapBalanceGuard.sol";
+import {LiquidityPool} from "../verification/legacy/liquidityPool.sol";
 
 
 interface FundSwapValue {

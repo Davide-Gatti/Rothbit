@@ -1,0 +1,49 @@
+{
+    "chainId": 11155111,
+    "network": "sepolia",
+    "version": 1,
+    "category": "ITA03A",
+    "owner": "0x18A3652c82F602bB8073AD34aEf298Ffe8E57a3E",
+    "tag": "0xd3A6790BA272932171F394cBee947e00eeF8DC10",
+    "implementation": "0x4C555115e58652ff57B7F38C7B9004F2a1367e7A",
+    "pool": "0x6f4de692A7375dc14D12BA636bE567a6F93844a2",
+    "proxyAdmin": "0x4e6aceda79bbb469b493989576f6da6fdd562b42",
+    "deploymentBlock": 12310330,
+    "linkedBlock": 12310332,
+    "verifiedAt": "2026-12-10T17:31:04.465Z",
+    "runtimeHashes": {
+        "TAG": "0x9b90e9b304bbb0db1e82e58d461c07bb04f5d693c15af2eb18e35077677b4429",
+        "PropertyConversionPool": "0x0009ef6cff0cb28e9436ce3761896820311d620ee96ea5bfcba83408b62f9031",
+        "TransparentUpgradeableProxy": "0xdde189c3e412e0b3d5f1cba0f6c1eeb24e71f54ed35d79943cc7a6cebb1e45a6",
+        "ProxyAdmin": "0x99cd9ee62004cc936a31586f08b2d0c88c70e78218c43f9e58134983b2b7207d"
+    },
+    "transactions": [
+        {
+            "name": "TAG",
+            "hash": "0xfa264e476cb144905e5a00a6fe493fb60396f652abd6dba61726df93863f7651"
+        },
+        {
+            "name": "PropertyConversionPool",
+            "hash": "0x5754a4afde4e862dd5cec0a636649815df1035d77a5149e6dab0442995a90bbd"
+        },
+        {
+            "name": "TransparentUpgradeableProxy",
+            "hash": "0xbf41bd4d1151bf9538077acfb8560d74d14507963098e2ca575448ac4941a472"
+        },
+        {
+            "name": "TAG.setPool",
+            "hash": "0xe2f60f18fb466b009e68252d9940523e49a47f3c00a0aa2b3ee94be9bf0e68ca"
+        }
+    ],
+    "verification": {
+        "receipts": true,
+        "runtimeBytecode": true,
+        "tokenLinks": true,
+        "emptyPool": true,
+        "explorerSource": false
+    },
+    "sourceHashes": {
+        "src/Tokens/TAG.sol": "73063fd544b5ed6ecae4d0702e8fcdb8e1b83e6d8ed1a6eded3df762eeb4526f",
+        "src/PropertyConversionPool.sol": "c4d13415a5be89c870c12e90b5d3ecb80146f852b54dd9657b7002026f9cceac"
+    }
+}

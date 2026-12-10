@@ -4,7 +4,8 @@ pragma solidity ^0.8.31;
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
-import {IPROP} from "../interfaces/IPROP.sol";
+import {IPROP} from "../Interfaces/IPROP.sol";
+import {TokenFeeHistory} from "./TokenFeeHistory.sol";
 
 
 
@@ -18,7 +19,7 @@ interface IPropertyPool {
 
 
 
-contract Property is ERC20, Ownable2Step, IPROP {
+contract Property is TokenFeeHistory, Ownable2Step, IPROP {
 
 
     constructor(
@@ -38,6 +39,7 @@ contract Property is ERC20, Ownable2Step, IPROP {
         require(bytes(_propertyTAG).length > 0, "Property TAG must not be empty");
 
         value = _value;
+        recordFeeValue(_value);
         propertyTAG = _propertyTAG;
         deployedAt = block.timestamp;
         lastValueUpdate = block.timestamp;
@@ -126,6 +128,7 @@ contract Property is ERC20, Ownable2Step, IPROP {
         // AGGIORNAMENTI
 
         value = _value;
+        recordFeeValue(_value);
         lastValueUpdate = block.timestamp;
 
         emit ValueUpdated(previousValue, _value);
