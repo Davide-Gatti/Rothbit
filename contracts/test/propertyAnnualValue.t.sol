@@ -132,7 +132,7 @@ contract PropertyAnnualValueTest is RealTokens {
 
         value = bound(value, INITIAL_SUPPLY / 2, INITIAL_SUPPLY * 2);
         vm.prank(alice);
-        pool.propertyToTAG(address(property), INITIAL_SUPPLY / 7);
+        pool.propertyToTAG(address(property), INITIAL_SUPPLY / 7, 0);
         uint depositedValue = INITIAL_SUPPLY / 7;
         vm.warp(property.deployedAt() + 365 days);
         pool.updatePropertyValue(address(property), value);

@@ -28,8 +28,13 @@ for name, status in [('valid', 'PASSED'), ('invalid', 'FAILED')]:
     if name == 'invalid' and ('Assertion failed - assert() condition was false' not in log or int(data['failing']) == 0):
         raise SystemExit('Negative control is not a terminal assertion violation')
     selected[name] = proof_id
-files = ['verification/smoke/test/Smoke.t.sol', 'verification/smoke/foundry.toml', 'verification/smoke/kontrol.toml']
+files = [
+    'scripts/formal-smoke/test/Smoke.t.sol',
+    'scripts/formal-smoke/foundry.toml',
+    'scripts/formal-smoke/kontrol.toml',
+    '.tools/solc-evm-0.8.31',
+]
 selected['sha256'] = {p: hashlib.sha256((root / p).read_bytes()).hexdigest() for p in files}
 selected['evidence'] = str(run.relative_to(root))
-(root / 'verification/runs/smoke-validated.json').write_text(json.dumps(selected, indent=2) + '\n')
+(root / 'verification/runs/smoke-cancun-validated.json').write_text(json.dumps(selected, indent=2) + '\n')
 print('Smoke validated: positive passed; negative terminal assertion failure, no pending/stuck nodes.')

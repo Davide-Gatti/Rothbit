@@ -3,32 +3,22 @@ pragma solidity ^0.8.31;
 
 import {Vm} from "forge-std/Vm.sol";
 import {Property} from "../../src/Tokens/Property.sol";
-import {TAG} from "../../src/Tokens/TAG.sol";
-import {LiquidityPool} from "../../verification/legacy/liquidityPool.sol";
+import {ConversionPool} from "../../src/ConversionPool.sol";
 
-/// @dev Crea i TAG delle fixture solo tramite deposito reale di una proprietà separata.
 abstract contract BackedTAG {
 
-    function fundTAG(TAG _tag, LiquidityPool _pool, uint _supply, uint _value, address _recipient)
-        internal returns(Property backing)
-    {
+    function fundTAG(ConversionPool pool, uint amount) internal returns(Property backing) {
 
-        backing = new Property("Backing", "BACK", _tag.getTAG(), address(this), address(this), _supply);
-        _pool.addAllowedProperty(address(backing));
-        backing.setPool(address(_pool));
-        backing.approve(address(_pool), backing.totalSupply());
-        _pool.propertyToTAG(address(backing), backing.totalSupply());
-
-        if (_value != _supply) {
-            revalueProperty(_pool, backing, _value);
-        }
-
-        if (_recipient != address(this)) {
-            require(_tag.transfer(_recipient, _supply), "TAG transfer failed");
-        }
+        backing = new Property("Backing", "BACK", pool.poolTAG(), address(this), address(this), 21_000_000 * 10**6);
+        pool.addAllowedProperty(address(backing));
+        backing.setPool(address(pool));
+        backing.approve(address(pool), amount);
+        pool.propertyToTAG(address(backing), amount, amount);
     }
+
+
     /// @dev Raggiunge i valori delle fixture con soli aggiornamenti annuali consentiti.
-    function revalueProperty(LiquidityPool _pool, Property _property, uint _value) internal {
+    function revalueProperty(ConversionPool _pool, Property _property, uint _value) internal {
 
         Vm clock = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
 

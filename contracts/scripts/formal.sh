@@ -9,6 +9,7 @@ export NO_COLOR=1
 command -v kontrol >/dev/null || { echo 'Kontrol missing: run scripts/install-kontrol.sh' >&2; exit 127; }
 kontrol version | grep -Fx 'Kontrol version: 1.0.255' >/dev/null || { echo 'Expected Kontrol 1.0.255' >&2; exit 1; }
 forge --version | grep -Fx 'forge Version: 1.5.1-stable' >/dev/null || { echo 'Expected Foundry 1.5.1-stable' >&2; exit 1; }
+formal_out=$(forge config --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["out"])')
 mkdir -p verification/runs
 # Prevent concurrent writers to the proof database, even across invocations.
 exec 9>verification/runs/lock
@@ -19,7 +20,7 @@ if [[ ${1:-help} == prove || ${1:-help} == resume || ${1:-help} == resume-pair |
     python3 - <<'PY'
 import hashlib, json
 from pathlib import Path
-marker = Path('verification/runs/smoke-validated.json')
+marker = Path('verification/runs/smoke-cancun-validated.json')
 if not marker.exists():
     raise SystemExit('Run scripts/formal.sh smoke successfully before project proofs.')
 for path, digest in json.loads(marker.read_text())['sha256'].items():
@@ -28,7 +29,7 @@ for path, digest in json.loads(marker.read_text())['sha256'].items():
 PY
 fi
 if [[ ${1:-help} == prove || ${1:-help} == resume || ${1:-help} == resume-pair ]]; then
-    python3 scripts/formal-check-inputs.py out-formal/proof-inputs.json "$run_dir/manifest.json"
+    python3 scripts/formal-check-inputs.py "$formal_out/proof-inputs.json" "$run_dir/manifest.json"
 fi
 run() {
     local label=$1
@@ -45,7 +46,7 @@ case "${1:-help}" in
     build)
         run build kontrol build "${@:2}"
         python3 scripts/formal-manifest.py "$run_dir/manifest.json"
-        cp "$run_dir/manifest.json" out-formal/proof-inputs.json
+        cp "$run_dir/manifest.json" "$formal_out/proof-inputs.json"
         ;;
     resume-pair)
         run proof kontrol prove --match-test "${2:?Specify first proof}" --match-test "${3:?Specify second proof}" --workers 2 --max-frontier-parallel 1 "${@:4}"
@@ -59,7 +60,7 @@ case "${1:-help}" in
     list) run list kontrol list ;;
     show) run show kontrol show "${2:?Specify proof ID}" "${@:3}" ;;
     smoke)
-        cd verification/smoke
+        cd scripts/formal-smoke
         export FOUNDRY_PROFILE=default
         # Absolute log directory because this is an independent Foundry project.
         run_dir="../../$run_dir"
@@ -87,7 +88,7 @@ for path, contracts in json.load(open(sys.argv[1])).items():
         for contract, tests in contracts.items():
             for test in tests:
                 selected.append((contract, test))
-order = {'PropertyFormal': 0, 'TAGFormal': 1, 'TAGDeployFormal': 2, 'TokenFailuresFormal': 3, 'PoolFormal': 4, 'DepletionFormal': 5}
+order = {'PropertyFormal': 0, 'TAGFormal': 1, 'TAGDeployFormal': 2, 'TokenFailuresFormal': 3, 'PoolFormal': 4, 'DepletionFormal': 5, 'ProxyFormal': 6}
 for contract, test in sorted(selected, key=lambda x: (order.get(x[0], 99), x)):
     print(contract + '.' + test)
 PY
@@ -95,7 +96,7 @@ PY
         # collect the test inventory BEFORE the Kontrol build, never after it.
         run build kontrol build
         python3 scripts/formal-manifest.py "$run_dir/manifest.json"
-        cp "$run_dir/manifest.json" out-formal/proof-inputs.json
+        cp "$run_dir/manifest.json" "$formal_out/proof-inputs.json"
         failed=0
         workers=${FORMAL_WORKERS:-1}
         [[ $workers == 1 || $workers == 2 ]] || { echo 'FORMAL_WORKERS must be 1 or 2' >&2; exit 2; }

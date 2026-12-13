@@ -1,0 +1,42 @@
+{
+    "chainId": 11155111,
+    "runtimeHashes": {
+        "TAG": "0x472cb1ea25da2411bf98198180a599c49178d503e6fbac8b0479093acc0a25d0",
+        "ConversionPoolImplementation": "0xa083e1c4204b8e5e79cfbc4c1d808f4711be7d64aa8c5afef699dcb205600b79",
+        "ConversionPool": "0xca1b9adb1a5ada6429332494ea549eaaf3527d4053df945af8f84b81ec30f1d1",
+        "Property": "0x1530208cdf64016e5fc9392fb88f448a385e0d1bdb44eea572ea82e556111e9e",
+        "FeesUSDT": "0x6b226b6d7c27207fe55769a46ac72ce04da5a1c4ec151079dd6270bee427731f",
+        "PropertyFeesImplementation": "0x5311683cda784f3c247d37dbf83d45f9301ebea04680c6a3b907ffa4165e8c5b",
+        "PropertyFees": "0x80769c5b94a9236c1d65c5cd84ee881b1e40e227b7417c222ae46a5bcd07f2ec",
+        "PropertyDAOImplementation": "0xcb265f95c283d5826d7053c6b26e8309dc7891a5b68e2e23384c3d206eee01a7",
+        "PropertyDAO": "0x7bf746572caf6548c809cab2d3e8bf7f8186304aa16b8f69be30e1b4fd59a4f9"
+    },
+    "gasUsed": {
+        "TAG": "10492632",
+        "ConversionPoolImplementation": "19612547",
+        "ConversionPool": "4431946",
+        "linkTag": "147949",
+        "Property": "14420876",
+        "allow": "146067",
+        "linkProperty": "147537",
+        "FeesUSDT": "3315362",
+        "PropertyFeesImplementation": "31593086",
+        "PropertyFees": "4943335",
+        "PropertyDAOImplementation": "34198253",
+        "PropertyDAO": "5334660",
+        "linkDAO": "155050",
+        "linkCustody": "149109",
+        "approve": "128314",
+        "deposit": "1619947",
+        "designation": "253917",
+        "accept": "1579994",
+        "resign": "550700",
+        "open": "584976",
+        "recordSnapshot": "881303"
+    },
+    "snapshotTransaction": "0xee8f39e6e440dc6ab8a9cacb0436d2d2bcad2ccfa46ca83a208bfc56ab195958",
+    "snapshotBlock": 12331057,
+    "snapshotHash": "0x48acafa42066759c8d4e47d834b2d5f9be7fc19bd70af15f6d989c7efd2044fa",
+    "snapshotSupply": "21000000000000",
+    "closesAt": 1798054272
+}

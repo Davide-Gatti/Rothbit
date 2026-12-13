@@ -1,0 +1,5 @@
+[prove]
+workers = 1
+max-frontier-parallel = 1
+schedule = "CANCUN"
+smt-timeout = 10000

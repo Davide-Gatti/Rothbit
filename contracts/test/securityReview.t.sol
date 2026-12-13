@@ -3,30 +3,25 @@ pragma solidity ^0.8.31;
 
 import {IPropertyMintCall} from "./helpers/PropertyMintCall.sol";
 
-import {deployPool} from "./helpers/PoolProxy.sol";
+import {deployConversionPool} from "./helpers/PoolProxy.sol";
 
 import {Test} from "forge-std/Test.sol";
 import {Property} from "../src/Tokens/Property.sol";
 import {TAG} from "../src/Tokens/TAG.sol";
-import {LiquidityPool} from "../verification/legacy/liquidityPool.sol";
+import {ConversionPool} from "../src/ConversionPool.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
-/// @notice Regressioni della contabilità e witness degli altri rischi della revisione.
-/// Uses production contracts, without storage mutation or simulated tokens.
+/// @notice Regressioni sul collaterale della ConversionPool.
 contract SecurityReviewTest is Test {
     uint constant S = 21_000_000 * 1e6;
     address constant USER = address(0xBEEF);
     TAG tag;
-    Property quote;
-    LiquidityPool pool;
+    ConversionPool pool;
 
     function setUp() public {
-        quote = new Property("Quote", "Q", "ITA03A", address(this), address(this), S);
         tag = new TAG(address(this), "ITA03A");
-        pool = deployPool(address(quote), address(tag), address(this));
+        pool = deployConversionPool(address(tag), address(this), "ITA03A");
         tag.setPool(address(pool));
-        quote.approve(address(pool), type(uint).max);
-        tag.approve(address(pool), type(uint).max);
     }
 
     function property(uint value, bool link) internal returns (Property p) {
@@ -38,8 +33,8 @@ contract SecurityReviewTest is Test {
 
     function test_fractionalDepositsKeepConversionsAvailableAfterRevaluation() public {
         Property p = property(S * 3 / 2, true);
-        pool.propertyToTAG(address(p), 1);
-        pool.propertyToTAG(address(p), 1);
+        pool.propertyToTAG(address(p), 1, 0);
+        pool.propertyToTAG(address(p), 1, 0);
         assertEq(tag.totalSupply(), 2);
         assertEq(tag.getValue(), 3);
         vm.warp(block.timestamp + 365 days);
@@ -51,13 +46,13 @@ contract SecurityReviewTest is Test {
         assertEq(tag.totalSupply(), 0);
         assertEq(tag.getValue(), 0);
         assertEq(pool.depositedProperties(address(p)), 0);
-        pool.propertyToTAG(address(p), S / 100);
+        pool.propertyToTAG(address(p), S / 100, 0);
         assertEq(tag.getValue(), S * 3 / 400);
     }
 
     function test_fractionalDepositsAllowRepeatedRevaluation() public {
         Property p = property(S * 19 / 10, true);
-        for (uint i; i < 10; ++i) pool.propertyToTAG(address(p), 2);
+        for (uint i; i < 10; ++i) pool.propertyToTAG(address(p), 2, 0);
         assertEq(tag.getValue(), 38);
         vm.warp(block.timestamp + 365 days);
         pool.updatePropertyValue(address(p), S * 19 / 20);
@@ -72,7 +67,7 @@ contract SecurityReviewTest is Test {
 
     function test_partialRedemptionCannotSpendOtherHoldersRounding() public {
         Property p = property(S * 3 / 2, true);
-        pool.propertyToTAG(address(p), 2);
+        pool.propertyToTAG(address(p), 2, 0);
         // Tre unità USD registrate. Rimuovere un token ne sottrarrebbe due, non una.
         vm.expectRevert(bytes("Property amount must be > 0"));
         pool.TAGtoProperty(address(p), 1, 0);
@@ -87,7 +82,7 @@ contract SecurityReviewTest is Test {
 
     function test_partialRedemptionAccountsOnlyReleasedCollateral() public {
         Property p = property(S * 3 / 2, true);
-        pool.propertyToTAG(address(p), 3);
+        pool.propertyToTAG(address(p), 3, 0);
         // Budget di due unità USD: un token restituito, due rimasti valgono tre.
         pool.TAGtoProperty(address(p), 2, 1);
         assertEq(pool.depositedProperties(address(p)), 2);
@@ -97,22 +92,22 @@ contract SecurityReviewTest is Test {
 
     function test_lastRedemptionReleasesRegisteredDustAndCanRestart() public {
         Property p = property(S * 3 / 2, true);
-        pool.propertyToTAG(address(p), 3);
+        pool.propertyToTAG(address(p), 3, 0);
         p.transfer(address(pool), 7);
         pool.TAGtoProperty(address(p), 4, 3);
         assertEq(tag.getValue(), 0);
         assertEq(tag.totalSupply(), 0);
         assertEq(pool.depositedProperties(address(p)), 0);
         assertEq(p.balanceOf(address(pool)), 7);
-        pool.propertyToTAG(address(p), 3);
+        pool.propertyToTAG(address(p), 3, 0);
         assertEq(tag.getValue(), 4);
     }
 
     function test_zeroValuedResidualCannotCreateValueWithoutTAG() public {
         Property p = property(S, true);
-        pool.propertyToTAG(address(p), 1);
+        pool.propertyToTAG(address(p), 1, 0);
         Property other = property(S, true);
-        pool.propertyToTAG(address(other), 10);
+        pool.propertyToTAG(address(other), 10, 0);
         vm.warp(block.timestamp + 365 days);
         pool.updatePropertyValue(address(p), S / 2);
         assertEq(tag.getValue(), 10);
@@ -124,14 +119,14 @@ contract SecurityReviewTest is Test {
         vm.expectRevert(bytes("Insufficient collateral precision"));
         pool.updatePropertyValue(address(p), S);
         assertEq(p.getValue(), S / 2);
-        pool.propertyToTAG(address(other), 10);
+        pool.propertyToTAG(address(other), 10, 0);
         pool.updatePropertyValue(address(p), S);
         assertEq(tag.getValue(), 11);
     }
 
     function test_fixedSupplyAndPrecisionLimitRejectChanges() public {
         Property p = property(S, true);
-        pool.propertyToTAG(address(p), 1);
+        pool.propertyToTAG(address(p), 1, 0);
         vm.warp(block.timestamp + 365 days);
         vm.expectRevert();
         IPropertyMintCall(address(p)).mint(address(this), 1);
@@ -148,12 +143,12 @@ contract SecurityReviewTest is Test {
         amount = bound(amount, 10, S / 10);
         value = bound(value, S / 2, 3 * S);
         Property backing = property(S, true);
-        pool.propertyToTAG(address(backing), 1000);
+        pool.propertyToTAG(address(backing), 1000, 0);
         Property p = property(value, true);
         for (uint i; i < 3; ++i) {
             uint previousValue = tag.getValue();
             uint previousSupply = tag.totalSupply();
-            pool.propertyToTAG(address(p), amount + i);
+            pool.propertyToTAG(address(p), amount + i, 0);
             assertEq(tag.getValue(), 1000 + Math.mulDiv(pool.depositedProperties(address(p)), value, S));
             assertGe(tag.getValue() * previousSupply, previousValue * tag.totalSupply());
         }
@@ -177,12 +172,11 @@ contract SecurityReviewTest is Test {
         amount = bound(amount, 10, S / 10);
         value = bound(value, S / 2, 3 * S);
         Property p = property(value, true);
-        pool.propertyToTAG(address(p), 1000);
+        pool.propertyToTAG(address(p), 1000, 0);
         p.transfer(USER, amount);
         vm.startPrank(USER);
         p.approve(address(pool), amount);
-        tag.approve(address(pool), type(uint).max);
-        pool.propertyToTAG(address(p), amount);
+        pool.propertyToTAG(address(p), amount, 0);
         pool.TAGtoProperty(address(p), tag.balanceOf(USER), 1);
         vm.stopPrank();
         assertLe(p.balanceOf(USER), amount);
@@ -194,18 +188,17 @@ contract SecurityReviewTest is Test {
         Property p = property(S, false);
 
         vm.expectRevert("Property pool mismatch");
-        pool.propertyToTAG(address(p), S);
+        pool.propertyToTAG(address(p), S, 0);
 
         assertEq(p.balanceOf(address(this)), S);
         assertEq(p.balanceOf(address(pool)), 0);
         assertEq(p.allowance(address(this), address(pool)), type(uint).max);
         assertEq(pool.depositedProperties(address(p)), 0);
-        assertEq(pool.reserveTAG(), 0);
         assertEq(tag.totalSupply(), 0);
         assertEq(tag.getValue(), 0);
 
         p.setPool(address(pool));
-        pool.propertyToTAG(address(p), S);
+        pool.propertyToTAG(address(p), S, 0);
         vm.warp(block.timestamp + 365 days);
         vm.expectRevert();
         IPropertyMintCall(address(p)).mint(address(this), 1);
@@ -220,57 +213,35 @@ contract SecurityReviewTest is Test {
 
         Property p = property(S, false);
         TAG otherTAG = new TAG(address(this), "ITA03A");
-        LiquidityPool other = deployPool(address(quote), address(otherTAG), address(this));
+        ConversionPool other = deployConversionPool(address(otherTAG), address(this), "ITA03A");
         otherTAG.setPool(address(other));
         other.addAllowedProperty(address(p));
         p.setPool(address(other));
 
         vm.expectRevert("Property pool mismatch");
-        pool.propertyToTAG(address(p), S);
+        pool.propertyToTAG(address(p), S, 0);
 
         assertEq(p.pool(), address(other));
         assertEq(p.balanceOf(address(this)), S);
         assertEq(p.balanceOf(address(pool)), 0);
         assertEq(p.allowance(address(this), address(pool)), type(uint).max);
         assertEq(pool.depositedProperties(address(p)), 0);
-        assertEq(pool.reserveTAG(), 0);
         assertEq(tag.totalSupply(), 0);
         assertEq(tag.getValue(), 0);
     }
 
     function test_pendingPropertyDepositAcceptsHalfTheQuotedTAG() public {
         Property backing = property(S, true);
-        pool.propertyToTAG(address(backing), S);
+        pool.propertyToTAG(address(backing), S, 0);
         Property p = property(S, true);
         uint amount = 1000 * 1e6;
         p.transfer(USER, amount);
         vm.prank(USER);
         p.approve(address(pool), amount);
-        uint expectedNet = amount * 998 / 1000;
         vm.warp(block.timestamp + 365 days);
         pool.updatePropertyValue(address(backing), 2 * S);
         vm.prank(USER);
-        pool.propertyToTAG(address(p), amount);
-        assertEq(tag.balanceOf(USER), expectedNet / 2);
-    }
-
-    function test_ownerCanAuthorizeSelfIssuedCollateralAndExtractQuoteReserve() public {
-        Property backing = property(S, true);
-        pool.propertyToTAG(address(backing), S);
-        quote.transfer(USER, 1_000_000 * 1e6);
-        tag.transfer(USER, 1_000_000 * 1e6);
-        vm.startPrank(USER);
-        quote.approve(address(pool), type(uint).max);
-        tag.approve(address(pool), type(uint).max);
-        pool.addLiquidity(1_000_000 * 1e6, 1_000_000 * 1e6, 1);
-        vm.stopPrank();
-        uint initialReserve = pool.reserveUSDT();
-        uint initialBalance = quote.balanceOf(address(this));
-        // Same production Property contract; its arbitrary initial valuation is trusted.
-        Property selfIssued = property(S * 1000, true);
-        uint beforeTAG = tag.balanceOf(address(this));
-        pool.propertyToTAG(address(selfIssued), S);
-        pool.swap(tag.balanceOf(address(this)) - beforeTAG, false, 1);
-        assertGt(quote.balanceOf(address(this)) - initialBalance, initialReserve * 997 / 1000);
+        pool.propertyToTAG(address(p), amount, amount / 2);
+        assertEq(tag.balanceOf(USER), amount / 2);
     }
 }

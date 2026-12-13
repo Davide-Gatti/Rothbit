@@ -1,0 +1,172 @@
+{
+    "config": {
+        "chainId": 11155111,
+        "owner": "0x18A3652c82F602bB8073AD34aEf298Ffe8E57a3E",
+        "category": "ITA03A",
+        "deed": "Rothbit DAO V2 Sepolia integration test",
+        "testOnly": true
+    },
+    "transactions": {
+        "TAG": {
+            "inputs": {
+                "to": null,
+                "hash": "0xaa2a092fe9644179137e0c02ee7a6a7ea980d847797354c51e2c30d8dfc2b309"
+            },
+            "hash": "0xca04a22fa730138d18cb62a912159b808ee94d7db980c4a29f7a81d492621850"
+        },
+        "ConversionPoolImplementation": {
+            "inputs": {
+                "to": null,
+                "hash": "0xb94c7fab71f788d26182d033c57cc71ce441b73fc8b20c8402a13a0f596cb729"
+            },
+            "hash": "0x497439cf14e03c32f704eccb0e7af02b61afcc07b8b1039d8bd0cb1665ae51fb"
+        },
+        "ConversionPool": {
+            "inputs": {
+                "to": null,
+                "hash": "0xa9fef628a3312b5b29a44fdb919781b123de14ff3c6298390f16294e8d2f58e2"
+            },
+            "hash": "0xc462a56f6fa69721b092d1774a41d3818fa36ce4700e13856ecaa692f922c90b"
+        },
+        "linkTag": {
+            "inputs": {
+                "to": "0xb7E0eEbE2704ee185BB6Eec96956122f6b9Ab959",
+                "hash": "0xdf79cbdea614d16d48869cc82e453b1511a99f39cc2d97b117dc3ded10f432c6"
+            },
+            "hash": "0x3d246c05f9367a99d58902bdee1d503cb4d9811811245a85cd321ded58fce4e5"
+        },
+        "Property": {
+            "inputs": {
+                "to": null,
+                "hash": "0x398dc6575c59d096debef4b21922337f0c09c3019385d601bcaf4d885fc97adc"
+            },
+            "hash": "0xb2737a389f7eaa9e63d112e80c9faa609ff413a953e45c023f0bc7965756e936"
+        },
+        "allow": {
+            "inputs": {
+                "to": "0x49c6801B7647796B81ff73E47468066E601baC97",
+                "hash": "0x5c7c1400eba6e0f53861d6e2b41afe5b96bef829e74e5c971b21ba0cf54c72cf"
+            },
+            "hash": "0x5b2dc5675315c8ba093fae664fc249de9d9e3653cbf1cc4902a516e2ea3dd75e"
+        },
+        "linkProperty": {
+            "inputs": {
+                "to": "0x6D10c03193e960992eD83c818BEB1754d1E9b096",
+                "hash": "0xdf79cbdea614d16d48869cc82e453b1511a99f39cc2d97b117dc3ded10f432c6"
+            },
+            "hash": "0x83506be61cd3b865bb195c7b58b609aabcabf0d77d407dfe757c5c3258ba1143"
+        },
+        "FeesUSDT": {
+            "inputs": {
+                "to": null,
+                "hash": "0xe8e4abe659d0fbbe11182191747256df5fe35803a1ee1dcab3dc17f2d34c9cc2"
+            },
+            "hash": "0x5fa103e27eaef98a4f07118df5282e4dc3ccaa6cf3c33d1e657d41c00b7f5889"
+        },
+        "PropertyFeesImplementation": {
+            "inputs": {
+                "to": null,
+                "hash": "0x3a9f69b0369ae4d9b23dfdc3f85b763ee7b998a48b73ec3d29acaabd8d63c8b0"
+            },
+            "hash": "0xe5221a42368b4d0f22aac31ad4d24fe95d6405dbba8655689ee79951df582e02"
+        },
+        "PropertyFees": {
+            "inputs": {
+                "to": null,
+                "hash": "0xa7fa4f6214a27d89541435d8bdbcf03e37f7a2a9beeb03d40e24f7e05f23e6c7"
+            },
+            "hash": "0x3a03cc307e4851b6450c7f7e55c6fb177cb4f258609dea7b69889315eecde84d"
+        },
+        "PropertyDAOImplementation": {
+            "inputs": {
+                "to": null,
+                "hash": "0x1fa5be15f9ba269e820f3bb9f9d5a080ea3ee0bcec42c5740efe006da159aad9"
+            },
+            "hash": "0xe6e41db30cd4d81a6dc87e79e95a7f6558ff5a853583633c79077e4aa899ef9a"
+        },
+        "PropertyDAO": {
+            "inputs": {
+                "to": null,
+                "hash": "0x177efb0c1e80ac6236406e49fe9ef78daf5be4baeddf0bb7864448ae6d17b7ce"
+            },
+            "hash": "0x7a9be3a8211511b5a363505b3a73e64edd86e0c50c07f5fa087fce7faab217ea"
+        },
+        "linkDAO": {
+            "inputs": {
+                "to": "0x6e4AC3317bee253eB3EC82Aa0b180EFAc4D773dd",
+                "hash": "0xaea2974a8a2be3e290d8a06c19d0114524541f68702f2c34b60ffa7771cd32a0"
+            },
+            "hash": "0x11114abe11a5e237628792979188d56db942305b4c90804a7c1eb5db203db5e0"
+        },
+        "linkCustody": {
+            "inputs": {
+                "to": "0x6D10c03193e960992eD83c818BEB1754d1E9b096",
+                "hash": "0xfe3fb26419a55858a4968e6d528d878e57f43dccf7804966d931058ece067ab2"
+            },
+            "hash": "0x9d5582a584594781b8f67f7db7b91adcdc49ff661b29fbc5f535878f99b5674f"
+        },
+        "approve": {
+            "inputs": {
+                "to": "0x6D10c03193e960992eD83c818BEB1754d1E9b096",
+                "hash": "0x3d8ad1e1cca1a720181ac8b33dcff2533b06a22210718efc6bffb1bb079f3765"
+            },
+            "hash": "0x97538e7692c1c8817483aa01bf58ba0f543e17ce0eca795f91e7885d720e8ba7"
+        },
+        "deposit": {
+            "inputs": {
+                "to": "0x6e4AC3317bee253eB3EC82Aa0b180EFAc4D773dd",
+                "hash": "0x24d9e60560661b3a09dd4bd4399e4af155d9003a0b0468e70e896b66ccc08907"
+            },
+            "hash": "0xe475f16e3f72080058a045be40f6f5e7db100f1284cb7f56b2dab7eae0ee1317"
+        },
+        "designation": {
+            "inputs": {
+                "to": "0x0757c185f82c7BDc6B60C0dc714345C183c1c18C",
+                "hash": "0xdf8aba4f40be2cefb2ea99e61ec7d0dcebabb5b7b49a7ab18a4f472580642792"
+            },
+            "hash": "0x45ddaed390c53d69b34ce3ab2a34fb39276950b35d7d72545dbb1d5b3396b1c9"
+        },
+        "accept": {
+            "inputs": {
+                "to": "0x0757c185f82c7BDc6B60C0dc714345C183c1c18C",
+                "hash": "0x050d4d71a5a83b99ebc11add19203f9187aab1b8195e0a5a27301ca726cc26f6"
+            },
+            "hash": "0x86cd73908704bb9fe8e41f1db3e4b9a092f9b9ed82ff30d8fb3e40181b4f2f97"
+        },
+        "resign": {
+            "inputs": {
+                "to": "0x0757c185f82c7BDc6B60C0dc714345C183c1c18C",
+                "hash": "0x185bb890401bfd8355546e5429b81063d58e762e6bec194375b8419cbcb71f3f"
+            },
+            "hash": "0x1a12e8f9c239514bc476368c104569d2a0bf3ae546f5a19fd5b030c873971d6a"
+        },
+        "open": {
+            "inputs": {
+                "to": "0x0757c185f82c7BDc6B60C0dc714345C183c1c18C",
+                "hash": "0xec8edf3186104b79a930c2fe97452e863b6ef4e2fb40c00d94721ac08d987b57"
+            },
+            "hash": "0x60fb4bfbbf67adcc7911739de8c47dff26d5823b05918fe33c5e246abfb2d686"
+        }
+    },
+    "reverted": [
+        {
+            "name": "resign",
+            "inputs": {
+                "to": "0x0757c185f82c7BDc6B60C0dc714345C183c1c18C",
+                "hash": "0x185bb890401bfd8355546e5429b81063d58e762e6bec194375b8419cbcb71f3f"
+            },
+            "hash": "0xaa4759389991c40d48d460d410c13b1c5fa51e11bb6b1eada89b4cbf4cae648f"
+        }
+    ],
+    "addresses": {
+        "TAG": "0xb7E0eEbE2704ee185BB6Eec96956122f6b9Ab959",
+        "ConversionPoolImplementation": "0xC1DdA6bfE0269aF5712750Eeb7ADbBC51884925E",
+        "ConversionPool": "0x49c6801B7647796B81ff73E47468066E601baC97",
+        "Property": "0x6D10c03193e960992eD83c818BEB1754d1E9b096",
+        "FeesUSDT": "0x0d56ddEf36e2e35DBB0f35b23Dd55407a1Aef3bA",
+        "PropertyFeesImplementation": "0x9EDa14B6017CCeCD198B06F8c6a392bb6748DD21",
+        "PropertyFees": "0x6e4AC3317bee253eB3EC82Aa0b180EFAc4D773dd",
+        "PropertyDAOImplementation": "0xD2aE728e2555f56Ee5Ba0a5710e6c1B20f5aA235",
+        "PropertyDAO": "0x0757c185f82c7BDc6B60C0dc714345C183c1c18C"
+    }
+}

@@ -21,20 +21,17 @@ runs = 1000
 depth = 100
 fail_on_revert = true
 
-# Profilo storico EVM: le prove archiviate non certificano il bytecode TRON.
+# Stesso compilatore, EVM e ottimizzazione del build dei contratti.
 [profile.formal]
-optimizer = false
-solc = "0.8.37"
-evm_version = "prague"
 test = "test/formal"
 match_path = "test/formal/**"
-out = "out-formal"
-cache_path = "cache-formal"
+out = "out-kontrol"
+cache_path = "cache-kontrol"
 no_match_path = "test/formal/smoke/**"
 extra_output = ["storageLayout", "devdoc"]
 ast = true
 
-# Precondizioni strette (es. budget annuale) su uint256, senza rimappare gli input.
+# Le specifiche mantengono le precondizioni esplicite sugli input simbolici.
 [profile.formal.fuzz]
 max_test_rejects = 20000000
 
@@ -42,18 +39,3 @@ max_test_rejects = 20000000
 [profile.upgrades]
 out = "out-upgrades"
 cache_path = "cache-upgrades"
-
-# Solo contratti distribuibili: nessun test o script Foundry nel pacchetto TRON.
-[profile.tron]
-evm_version = "paris"
-skip = ["**/DAO/**", "**/propertyDAO.t.sol"]
-solc = ".tools/solc-tron-0.8.31"
-out = "out-tron"
-cache_path = "cache-tron"
-
-[profile.tron-upgrades]
-evm_version = "paris"
-skip = ["**/DAO/**", "**/propertyDAO.t.sol"]
-solc = ".tools/solc-tron-0.8.31"
-out = "out-upgrades-tron"
-cache_path = "cache-upgrades-tron"

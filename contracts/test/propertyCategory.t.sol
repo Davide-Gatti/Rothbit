@@ -4,10 +4,10 @@ pragma solidity ^0.8.31;
 import {IPropertyMintCall} from "./helpers/PropertyMintCall.sol";
 
 import {RealTokens} from "./helpers/RealTokens.sol";
-import {deployPool} from "./helpers/PoolProxy.sol";
+import {deployConversionPool} from "./helpers/PoolProxy.sol";
 import {Property} from "../src/Tokens/Property.sol";
 import {TAG} from "../src/Tokens/TAG.sol";
-import {LiquidityPool} from "../verification/legacy/liquidityPool.sol";
+import {ConversionPool} from "../src/ConversionPool.sol";
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
 
@@ -44,7 +44,7 @@ contract PropertyCategoryTest is RealTokens {
     function test_twoCategoriesKeepSeparateProperties() public {
 
         TAG otherTAG = new TAG(address(this), "ITA09C");
-        LiquidityPool other = deployPool(new LiquidityPool(), address(quote), address(otherTAG), address(this), "ITA09C");
+        ConversionPool other = deployConversionPool(address(otherTAG), address(this), "ITA09C");
         Property compatible = new Property("Second property", "HOUSE", "ITA09C", address(this), alice, INITIAL_SUPPLY);
         otherTAG.setPool(address(other));
         other.addAllowedProperty(address(compatible));
@@ -66,7 +66,7 @@ contract PropertyCategoryTest is RealTokens {
 
         vm.startPrank(alice);
         compatible.approve(address(other), 1000);
-        other.propertyToTAG(address(compatible), 1000);
+        other.propertyToTAG(address(compatible), 1000, 0);
         vm.stopPrank();
         assertEq(otherTAG.balanceOf(alice), 1000);
         assertEq(other.depositedProperties(address(compatible)), 1000);
@@ -81,16 +81,16 @@ contract PropertyCategoryTest is RealTokens {
         vm.expectRevert("Property TAG must not be empty");
         new Property("House", "HOUSE", "", address(this), alice, 1);
 
-        LiquidityPool logic = new LiquidityPool();
+        ConversionPool implementation = new ConversionPool();
         vm.expectRevert("Pool TAG must not be empty");
-        deployPool(logic, address(quote), address(tag), address(this), "");
+        deployConversionPool(implementation, address(tag), address(this), "");
         vm.expectRevert("TAG category mismatch");
-        deployPool(logic, address(quote), address(tag), address(this), "ITA09C");
+        deployConversionPool(implementation, address(tag), address(this), "ITA09C");
 
         // L'interfaccia ERC20 da sola non basta per un TAG o una Property.
         NoCategoryToken oldToken = new NoCategoryToken();
         vm.expectRevert();
-        deployPool(logic, address(quote), address(oldToken), address(this), "ITA03A");
+        deployConversionPool(implementation, address(oldToken), address(this), "ITA03A");
         vm.expectRevert();
         pool.addAllowedProperty(address(oldToken));
         vm.expectRevert("Property must be contract");
@@ -109,7 +109,7 @@ contract PropertyCategoryTest is RealTokens {
         pool.addAllowedProperty(address(spaced));
 
         TAG sameCode = new TAG(address(this), "ITA03A");
-        LiquidityPool other = deployPool(address(quote), address(sameCode), address(this));
+        ConversionPool other = deployConversionPool(address(sameCode), address(this), "ITA03A");
         sameCode.setPool(address(other));
         assertEq(sameCode.getTAG(), tag.getTAG());
         assertNotEq(address(sameCode), address(tag));
@@ -129,7 +129,7 @@ contract PropertyCategoryTest is RealTokens {
         candidate.setPool(address(incompatible));
         assertEq(candidate.pool(), address(0));
 
-        LiquidityPool other = deployPool(address(quote), address(tag), address(this));
+        ConversionPool other = deployConversionPool(address(tag), address(this), "ITA03A");
         vm.expectRevert("Pool already set");
         tag.setPool(address(other));
         vm.expectRevert("Property pool mismatch");
@@ -143,9 +143,8 @@ contract PropertyCategoryTest is RealTokens {
 
     function test_categoryChecksRollbackAllEconomicOperations() public {
 
-        initialize();
         vm.prank(alice);
-        pool.propertyToTAG(address(property), 1e9);
+        pool.propertyToTAG(address(property), 1e9, 0);
         vm.warp(property.deployedAt() + 365 days);
         bytes32 before = snapshot(alice);
         uint updateDate = property.lastValueUpdate();
@@ -154,7 +153,7 @@ contract PropertyCategoryTest is RealTokens {
 
         vm.prank(alice);
         vm.expectRevert("Property TAG must be the same as pool TAG");
-        pool.propertyToTAG(address(property), 1000);
+        pool.propertyToTAG(address(property), 1000, 0);
         assertEq(snapshot(alice), before);
         vm.prank(alice);
         vm.expectRevert("Property TAG must be the same as pool TAG");
@@ -189,7 +188,7 @@ contract PropertyCategoryTest is RealTokens {
         vm.mockCall(address(property), abi.encodeWithSignature("pool()"), abi.encode(address(0x1234)));
         vm.prank(alice);
         vm.expectRevert("Property pool mismatch");
-        pool.propertyToTAG(address(property), 1000);
+        pool.propertyToTAG(address(property), 1000, 0);
         vm.prank(alice);
         vm.expectRevert("Property pool mismatch");
         pool.TAGtoProperty(address(property), 1000, 1);

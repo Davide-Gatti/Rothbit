@@ -9,9 +9,8 @@ contract PropertyMintAdversarialTest is RealTokens {
 
     function setUp() public {
         deployTokens();
-        initialize();
         vm.prank(alice);
-        pool.propertyToTAG(address(property), 1e12);
+        pool.propertyToTAG(address(property), 1e12, 0);
     }
 
 

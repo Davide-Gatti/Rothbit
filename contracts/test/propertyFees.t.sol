@@ -9,9 +9,9 @@ import {Initializable} from "@openzeppelin/contracts/proxy/utils/Initializable.s
 import {TransparentUpgradeableProxy, ITransparentUpgradeableProxy} from "@openzeppelin/contracts/proxy/transparent/TransparentUpgradeableProxy.sol";
 import {ProxyAdmin} from "@openzeppelin/contracts/proxy/transparent/ProxyAdmin.sol";
 
-import {PropertyDAO, IPropertySuspension} from "../src/DAO/PropertyDAO.sol";
-import {PropertyFees} from "../src/Fees/PropertyFees.sol";
-import {PropertyFeesDAO} from "../src/Fees/PropertyFeesDAO.sol";
+import {AbstractDAO, IPropertySuspension} from "../src/DAO/AbstractDAO.sol";
+import {PropertyFees} from "../src/PropertyFees.sol";
+import {PropertyDAO} from "../src/DAO/PropertyDAO.sol";
 import {Property} from "../src/Tokens/Property.sol";
 import {TAG as TAGToken} from "../src/Tokens/TAG.sol";
 
@@ -45,6 +45,7 @@ contract FeesPool {
 
     function allow(address asset) external { allowedProperties[asset] = true; }
     function poolTAG() external pure returns(string memory) { return "ITA03A"; }
+    function onPropertyBurn(uint) external pure {}
     function onPropertyMint(uint) external pure {}
 }
 
@@ -52,7 +53,7 @@ contract FeesPool {
 
 /// @dev La fixture eredita l'inizializzatore e aggiunge solo un getter senza stato.
 /// @custom:oz-upgrades-unsafe-allow missing-initializer
-contract PropertyFeesDAOV2 is PropertyFeesDAO {
+contract PropertyDAOV2 is PropertyDAO {
 
     function version() external pure returns(uint) { return 2; }
 }
@@ -80,7 +81,7 @@ contract PropertyFeesTest is Test {
     Property property;
     TAGToken tag;
     PropertyFees fees;
-    PropertyFeesDAO dao;
+    PropertyDAO dao;
 
     bytes rootBranch;
     mapping(address => bytes) balanceLeaves;
@@ -105,6 +106,7 @@ contract PropertyFeesTest is Test {
         fees = deployFees(address(this));
         dao = deployDAO(fees);
         fees.setDAO(address(dao));
+        property.setCustody(address(fees));
         dao.registerInitialDesignation(alice);
 
         usdt.mint(alice, VALUE);
@@ -131,12 +133,12 @@ contract PropertyFeesTest is Test {
 
 
 
-    function deployDAO(PropertyFees custody) private returns(PropertyFeesDAO) {
+    function deployDAO(PropertyFees custody) private returns(PropertyDAO) {
 
-        return PropertyFeesDAO(address(new TransparentUpgradeableProxy(
-            address(new PropertyFeesDAO()),
+        return PropertyDAO(address(new TransparentUpgradeableProxy(
+            address(new PropertyDAO()),
             daoUpgradeOwner,
-            abi.encodeCall(PropertyFeesDAO.initialize, (address(property), DEED, "ipfs://atto", address(custody), address(this)))
+            abi.encodeCall(PropertyDAO.initialize, (address(property), DEED, "ipfs://atto", address(custody), address(this)))
         )));
     }
 
@@ -145,7 +147,7 @@ contract PropertyFeesTest is Test {
     function test_onlyCurrentOwnerCanLinkDAOOnce() public {
 
         PropertyFees unlinked = deployFees(alice);
-        PropertyFeesDAO candidate = deployDAO(unlinked);
+        PropertyDAO candidate = deployDAO(unlinked);
 
         vm.prank(alice);
         unlinked.transferOwnership(bob);
@@ -201,11 +203,13 @@ contract PropertyFeesTest is Test {
     function test_DAOUpgradeAndFreezePreserveMandateAndVotes() public {
 
         fundAndInstall();
+        vm.prank(alice);
+        dao.resign(1, direct(alice));
         uint id = openConsultation();
-        castVote(id, alice, address(0));
+        castVote(id, alice, alice);
         bytes32 domain = dao.domainSeparator();
 
-        PropertyFeesDAOV2 next = new PropertyFeesDAOV2();
+        PropertyDAOV2 next = new PropertyDAOV2();
         vm.expectRevert(Initializable.InvalidInitialization.selector);
         next.initialize(address(property), DEED, "ipfs://atto", address(fees), address(this));
 
@@ -222,9 +226,9 @@ contract PropertyFeesTest is Test {
         vm.prank(daoUpgradeOwner);
         admin.upgradeAndCall(proxy, address(next), "");
 
-        assertEq(PropertyFeesDAOV2(address(dao)).version(), 2);
+        assertEq(PropertyDAOV2(address(dao)).version(), 2);
         assertEq(dao.domainSeparator(), domain);
-        assertEq(dao.activeMandate(), 1);
+        assertEq(dao.activeMandate(), 0);
         assertEq(address(dao.fees()), address(fees));
         assertEq(fees.dao(), address(dao));
         (, uint weight) = dao.ballots(id, alice);
@@ -238,8 +242,8 @@ contract PropertyFeesTest is Test {
         admin.upgradeAndCall(proxy, address(next), "");
 
         vm.warp(dao.getConsultation(id).closesAt + 1);
-        assertEq(uint(dao.recordOutcome(id)), uint(PropertyDAO.Outcome.Revoked));
-        assertFalse(fees.position(alice).active);
+        assertEq(uint(dao.recordOutcome(id)), uint(AbstractDAO.Outcome.Elected));
+        assertTrue(fees.position(alice).active);
     }
 
 
@@ -513,10 +517,6 @@ contract PropertyFeesTest is Test {
         assertEq(fees.position(alice).lockedExtra, EXTRA);
         assertEq(fees.position(alice).debtUSDT, 10 * ANNUAL);
 
-        vm.expectRevert("Refresh pending fee periods");
-        vm.prank(alice);
-        fees.pay(1);
-
         while (fees.nextTermsAt() <= vm.getBlockTimestamp()) {
             vm.prank(bob);
             fees.refreshTerms();
@@ -629,50 +629,6 @@ contract PropertyFeesTest is Test {
 
 
 
-    function test_confirmationKeepsMandateAndRevocationPreservesOnlyLockedCollateral() public {
-
-        fundAndInstall();
-        uint id = openConsultation();
-        castVote(id, alice, alice);
-
-        vm.warp(dao.getConsultation(id).closesAt + 1);
-        uint due = fees.position(alice).debtUSDT;
-        assertGt(due, 0);
-        assertEq(uint(dao.recordOutcome(id)), uint(PropertyDAO.Outcome.Confirmed));
-        assertEq(dao.activeMandate(), 1);
-        assertEq(fees.position(alice).debtUSDT, due);
-
-        vm.warp(dao.getConsultation(id).nextProposalAt);
-        id = openConsultation();
-        castVote(id, alice, address(0));
-        vm.warp(dao.getConsultation(id).closesAt + 1);
-        assertEq(uint(dao.recordOutcome(id)), uint(PropertyDAO.Outcome.Revoked));
-
-        PropertyFees.Position memory closed = fees.position(alice);
-        assertFalse(closed.active);
-        assertGt(closed.lockedExtra, 0);
-        assertEq(closed.withdrawable + closed.lockedExtra, BASE + EXTRA);
-
-        vm.prank(alice);
-        fees.withdraw(closed.withdrawable);
-        assertEq(property.balanceOf(address(fees)), closed.lockedExtra);
-
-        vm.expectRevert("Collateral unavailable");
-        vm.prank(alice);
-        fees.withdraw(1);
-
-        vm.warp(vm.getBlockTimestamp() + YEAR);
-        assertEq(fees.position(alice).debtUSDT, closed.debtUSDT);
-        vm.startPrank(alice);
-        fees.pay(closed.debtUSDT);
-        fees.withdraw(closed.lockedExtra);
-        vm.stopPrank();
-
-        assertEq(property.balanceOf(address(fees)), 0);
-    }
-
-
-
     function test_snapshotCountsDepositsOnceAndAllowsLateFundingForReplacement() public {
 
         fundAndInstall();
@@ -694,7 +650,7 @@ contract PropertyFeesTest is Test {
         dao.vote(id, bob, new bytes[](0), direct(address(fees)));
 
         vm.warp(dao.getConsultation(id).closesAt + 1);
-        assertEq(uint(dao.recordOutcome(id)), uint(PropertyDAO.Outcome.Elected));
+        assertEq(uint(dao.recordOutcome(id)), uint(AbstractDAO.Outcome.Elected));
         assertEq(dao.activeMandate(), 2);
 
         assertTrue(fees.position(bob).active);
@@ -706,7 +662,7 @@ contract PropertyFeesTest is Test {
 
 
 
-    function test_unfundedWinnerDoesNotDisplaceBeneficiary() public {
+    function test_unfundedWinnerLeavesMandateVacant() public {
 
         fundAndInstall();
         uint id = openConsultation();
@@ -716,69 +672,11 @@ contract PropertyFeesTest is Test {
         castVote(id, bob, bob);
 
         vm.warp(dao.getConsultation(id).closesAt + 1);
-        assertEq(uint(dao.recordOutcome(id)), uint(PropertyDAO.Outcome.CandidateBelowMinimum));
-        assertEq(dao.activeMandate(), 1);
-        assertTrue(fees.position(alice).active);
+        assertEq(uint(dao.recordOutcome(id)), uint(AbstractDAO.Outcome.CandidateBelowMinimum));
+        assertEq(dao.activeMandate(), 0);
+        assertFalse(fees.position(alice).active);
     }
 
-
-
-    function test_suspensionComputedAtCloseRemovesIncumbentTiePriority() public {
-
-        fundAndInstall();
-        fund(bob, BASE + EXTRA);
-        uint startsAt = vm.getBlockTimestamp();
-        uint suspensionAt = startsAt + Math.ceilDiv((EXTRA - 1) * YEAR + 1, ANNUAL);
-        vm.warp(suspensionAt - dao.VOTING_PERIOD());
-
-        uint id = openConsultation();
-        vm.prank(bob);
-        dao.nominate(id, DEED, direct(bob));
-        castVote(id, alice, alice);
-        castVote(id, bob, bob);
-
-        uint closesAt = dao.getConsultation(id).closesAt;
-        assertEq(closesAt, suspensionAt);
-        vm.warp(closesAt);
-        vm.expectRevert("Voting still open");
-        dao.recordOutcome(id);
-        assertEq(uint(dao.getConsultation(id).outcome), uint(PropertyDAO.Outcome.Pending));
-
-        vm.warp(closesAt + 1);
-        assertEq(uint(dao.recordOutcome(id)), uint(PropertyDAO.Outcome.Elected));
-        assertTrue(fees.position(bob).active);
-        assertStatus(suspensionAt, IPropertySuspension.Status.Suspended);
-    }
-
-
-
-    function test_rejectsArchivedSepoliaPropertyWithoutBalanceHistory() public {
-
-        string memory artifact = vm.envOr("DAO_LEGACY_PROPERTY_ARTIFACT", string(""));
-        if (bytes(artifact).length == 0) {
-            vm.skip(true);
-            return;
-        }
-
-        bytes memory input = bytes.concat(vm.getCode(artifact), abi.encode(
-            "Legacy Property", "LPROP", "ITA03A", address(this), alice, VALUE
-        ));
-        address deployed;
-        assembly ("memory-safe") {
-            deployed := create(0, add(input, 0x20), mload(input))
-        }
-        assertNotEq(deployed, address(0));
-
-        property = Property(deployed);
-        FeesPool(pool).allow(address(property));
-        property.setPool(pool);
-        PropertyFees logic = new PropertyFees();
-        vm.expectRevert("Missing token fee history");
-        new TransparentUpgradeableProxy(
-            address(logic), address(this),
-            abi.encodeCall(PropertyFees.initialize, (deployed, address(usdt), treasury, EXTRA, address(this)))
-        );
-    }
 
 
     function test_voterWithAllTokensInCustodyProvesZeroWalletBalance() public {
@@ -794,6 +692,146 @@ contract PropertyFeesTest is Test {
         castVote(id, alice, alice);
         (, uint weight) = dao.ballots(id, alice);
         assertEq(weight, VALUE / 2);
+    }
+
+
+    function test_inheritAtLastSecondAndPay() public {
+
+        FeesPool(pool).issueTAG(alice, UNIT, UNIT);
+        vm.prank(alice);
+        fees.depositTAG(UNIT);
+        fundAndInstall();
+        vm.prank(alice);
+        dao.setSuccessor(bob, direct(alice));
+
+        vm.expectRevert("Succession unavailable");
+        vm.prank(bob);
+        dao.acceptSuccession(DEED, direct(bob));
+
+        vm.warp(dao.mandateExpiration());
+        dao.syncDAO();
+        assertEq(dao.consultationCount(), 0);
+        assertEq(uint(dao.mandateStatus()), uint(AbstractDAO.Status.AwaitingSuccession));
+        PropertyFees.Position memory previous = fees.position(alice);
+        assertEq(previous.withdrawable, 0);
+        assertEq(previous.withdrawableTAG, 0);
+        vm.warp(dao.successionDeadline() - 1);
+        assertEq(previous.debtUSDT, fees.position(alice).debtUSDT);
+        vm.expectRevert("Mandate not active");
+        vm.prank(alice);
+        dao.renewMandate(VALUE, direct(alice));
+
+        uint free = property.balanceOf(alice);
+        vm.prank(bob);
+        dao.acceptSuccession(DEED, direct(bob));
+        PropertyFees.Position memory current = fees.position(bob);
+        assertTrue(current.suspended);
+        assertEq(current.debtUSDT, previous.debtUSDT);
+        assertEq(current.lockedBase, previous.lockedBase);
+        assertEq(current.lockedExtra, previous.lockedExtra);
+        assertEq(current.lockedTAG, UNIT);
+        assertEq(current.depositedTAG, UNIT);
+        assertEq(fees.position(alice).deposited, 0);
+        assertEq(fees.position(alice).debtUSDT, 0);
+        assertEq(property.balanceOf(alice), free);
+        assertEq(property.totalSupply(), VALUE);
+        dao.syncDAO();
+        assertEq(dao.consultationCount(), 0);
+        usdt.mint(bob, VALUE);
+        vm.startPrank(bob);
+        usdt.approve(address(fees), VALUE);
+        fees.pay(VALUE);
+        vm.stopPrank();
+        assertEq(uint(dao.mandateStatus()), uint(AbstractDAO.Status.Active));
+    }
+
+
+    function test_expiredSuccessorBurnAndSecondBurn() public {
+
+        fundAndInstall();
+        fund(bob, BASE + EXTRA);
+        vm.prank(alice);
+        dao.setSuccessor(bob, direct(alice));
+        vm.warp(dao.successionDeadline());
+        vm.expectRevert("Succession unavailable");
+        vm.prank(bob);
+        dao.acceptSuccession(DEED, direct(bob));
+        uint gasBefore = gasleft();
+        dao.syncDAO();
+        emit log_named_uint("Expiry gas", gasBefore - gasleft());
+        dao.syncDAO();
+        assertEq(dao.consultationCount(), 0);
+        assertEq(fees.depositedBalance(bob), BASE + EXTRA);
+        assertEq(fees.depositedBalance(alice), EXTRA);
+        assertGt(fees.position(alice).debtUSDT, 0);
+        assertEq(property.totalSupply(), VALUE - BASE);
+        assertEq(dao.candidateMinimum(), BASE * 3 / 4);
+        assertEq(fees.minimumExtra(), EXTRA * 3 / 4);
+        uint id = openConsultation();
+        assertEq(dao.getConsultation(id).eligibleWeight, VALUE - BASE);
+        vm.prank(bob);
+        dao.nominate(id, DEED, direct(bob));
+        castVote(id, bob, bob);
+        vm.warp(dao.getConsultation(id).closesAt);
+        dao.syncDAO();
+        assertEq(dao.activeMandate(), 2);
+        vm.warp(dao.mandateExpiration());
+        dao.syncDAO();
+        assertEq(property.totalSupply(), VALUE * 9 / 16);
+        assertEq(fees.depositedBalance(alice), EXTRA);
+        assertEq(property.balanceOf(address(fees)), EXTRA * 2 + BASE / 4);
+        vm.warp(vm.getBlockTimestamp() + 1);
+        (,uint supply) = property.feeTermsBefore(vm.getBlockTimestamp());
+        assertEq(supply, property.totalSupply());
+    }
+
+
+    function test_finalTermReleasesWithoutBurn() public {
+
+        vm.warp(dao.destinationEnd() - YEAR);
+        fundAndInstall();
+        assertEq(dao.mandateExpiration(), dao.destinationEnd());
+        vm.warp(dao.destinationEnd());
+        dao.syncDAO();
+        dao.syncDAO();
+        assertEq(uint(dao.mandateStatus()), uint(AbstractDAO.Status.Terminated));
+        assertEq(property.totalSupply(), VALUE);
+        assertGt(fees.position(alice).withdrawable, 0);
+    }
+
+
+    function testFuzz_renewAndChangeSuccessor(uint32 elapsed) public {
+
+        fundAndInstall();
+        uint first = dao.mandateExpiration();
+        vm.warp(vm.getBlockTimestamp() + bound(elapsed, 1, YEAR));
+        vm.startPrank(alice);
+        dao.setSuccessor(bob, direct(alice));
+        dao.setSuccessor(address(4321), direct(alice));
+        dao.removeSuccessor(direct(alice));
+        assertEq(dao.successor(), address(0));
+        dao.setSuccessor(bob, direct(alice));
+        vm.expectRevert("Fees outstanding");
+        dao.renewMandate(0, direct(alice));
+        dao.renewMandate(VALUE, direct(alice));
+        uint renewed = dao.mandateExpiration();
+        assertGt(renewed, first);
+        dao.renewMandate(0, direct(alice));
+        assertEq(dao.mandateExpiration(), renewed);
+        assertEq(dao.successor(), bob);
+        assertEq(fees.position(alice).debtUSDT, 0);
+        vm.stopPrank();
+    }
+
+
+    function test_custodyIsPermanent() public {
+
+        vm.expectRevert("Custody unavailable");
+        property.setCustody(address(fees));
+        vm.expectRevert("Only custody");
+        property.burnExpiredBase();
+        vm.expectRevert("Only fee DAO");
+        fees.expire(alice);
     }
 
 
@@ -837,15 +875,20 @@ contract PropertyFeesTest is Test {
     }
 
 
-    function direct(address wallet) private pure returns(PropertyDAO.Authorization memory) {
+    function direct(address wallet) private pure returns(AbstractDAO.Authorization memory) {
 
-        return PropertyDAO.Authorization(wallet, 0, "");
+        return AbstractDAO.Authorization(wallet, 0, "");
     }
 
 
 
     function openConsultation() private returns(uint id) {
 
+        if (dao.activeMandate() != 0) {
+            vm.warp(vm.getBlockTimestamp() + 1 days);
+            vm.prank(alice);
+            dao.resign(1, direct(alice));
+        }
         uint snapshotBlock = vm.getBlockNumber();
         vm.roll(snapshotBlock + 1);
 
@@ -877,7 +920,10 @@ contract PropertyFeesTest is Test {
         vm.setBlockhash(snapshotBlock, keccak256(header));
 
         vm.prank(alice);
-        id = dao.propose(SUBJECT, "ipfs://fees", true, direct(alice));
+        dao.syncDAO();
+        id = dao.consultationCount();
+        vm.prank(alice);
+        dao.nominate(id, DEED, direct(alice));
 
         dao.recordSnapshot(id, header, accountProof, supplyProof);
     }

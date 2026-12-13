@@ -3,19 +3,19 @@ pragma solidity ^0.8.31;
 
 import {IPropertyMintCall} from "../helpers/PropertyMintCall.sol";
 
-import {deployPool} from "../helpers/PoolProxy.sol";
+import {deployConversionPool} from "../helpers/PoolProxy.sol";
 
 import {Test} from "forge-std/Test.sol";
 import {Property} from "../../src/Tokens/Property.sol";
 import {TAG} from "../../src/Tokens/TAG.sol";
-import {LiquidityPool} from "../../verification/legacy/liquidityPool.sol";
+import {ConversionPool} from "../../src/ConversionPool.sol";
 
 import {BackedTAG} from "../helpers/BackedTAG.sol";
 
 /// @dev Prove dal deploy e sequenze finite. Nessuna scrittura arbitraria nello storage.
 contract PropertyFormal is Test, BackedTAG {
     Property internal token;
-    LiquidityPool internal pool;
+    ConversionPool internal pool;
     address internal constant recipient = address(0xA11CE);
     uint internal constant supply = 21_000_000 * 10**6;
 
@@ -23,7 +23,7 @@ contract PropertyFormal is Test, BackedTAG {
         vm.warp(1);
         token = new Property("Property", "PROP", "ITA03A", address(this), recipient, supply);
         TAG tag = new TAG(address(this), "ITA03A");
-        pool = deployPool(address(token), address(tag), address(this));
+        pool = deployConversionPool(address(tag), address(this), "ITA03A");
         tag.setPool(address(pool));
         pool.addAllowedProperty(address(token));
         token.setPool(address(pool));
@@ -97,15 +97,14 @@ contract PropertyFormal is Test, BackedTAG {
 
 contract TAGFormal is Test {
     TAG internal token;
-    LiquidityPool internal pool;
+    ConversionPool internal pool;
     address internal constant recipient = address(0xA11CE);
 
     function setUp() public {
         vm.warp(1);
         token = new TAG(address(this), "ITA03A");
         assert(keccak256(bytes(token.getTAG())) == keccak256(bytes("ITA03A")));
-        Property quote = new Property("Quote", "Q", "ITA03A", address(this), recipient, 1);
-        pool = deployPool(address(quote), address(token), address(this));
+        pool = deployConversionPool(address(token), address(this), "ITA03A");
     }
 
     function test_linkOnce() public {
@@ -180,18 +179,19 @@ contract TAGFormal is Test {
 
 /// @dev Il deploy non assegna TAG; le prove ERC20 partono da collaterale reale.
 contract TAGDeployFormal is Test, BackedTAG {
+    uint internal constant maxBacking = 21_000_000 * 10**6;
+
     function deployBacked(uint supply) internal returns(TAG token) {
         token = new TAG(address(this), "ITA03A");
         assert(keccak256(bytes(token.getTAG())) == keccak256(bytes("ITA03A")));
         assert(token.totalSupply() == 0 && token.getValue() == 0);
-        Property quote = new Property("Quote", "Q", "ITA03A", address(this), address(this), 1);
-        LiquidityPool pool = deployPool(address(quote), address(token), address(this));
+        ConversionPool pool = deployConversionPool(address(token), address(this), "ITA03A");
         token.setPool(address(pool));
-        fundTAG(token, pool, supply, supply, address(this));
+        fundTAG(pool, supply);
     }
 
     function test_initialSupplyAndTransfer(uint supply, uint amount) public {
-        vm.assume(supply > 0 && amount <= supply);
+        vm.assume(supply > 0 && supply <= maxBacking && amount <= supply);
         TAG token = deployBacked(supply);
         assert(token.totalSupply() == supply && token.balanceOf(address(this)) == supply);
         token.transfer(address(0xA11CE), amount);
@@ -201,7 +201,7 @@ contract TAGDeployFormal is Test, BackedTAG {
     }
 
     function test_allowance(uint supply, uint amount, uint allowance) public {
-        vm.assume(supply > 0 && amount <= supply && allowance >= amount);
+        vm.assume(supply > 0 && supply <= maxBacking && amount <= supply && allowance >= amount);
         TAG token = deployBacked(supply);
         token.approve(address(0xB0B), allowance);
         vm.prank(address(0xB0B));

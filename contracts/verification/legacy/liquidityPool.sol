@@ -6,8 +6,8 @@ import {OwnableUpgradeable} from "@openzeppelin/contracts-upgradeable/access/Own
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import {ITAG} from "../../src/Interfaces/ITAG.sol";
-import {IPROP} from "../../src/Interfaces/IPROP.sol";
+import {ITAG} from "../../src/Tokens/Interfaces/ITAG.sol";
+import {IPROP} from "../../src/Tokens/Interfaces/IPROP.sol";
 
 
 contract LiquidityPool is ReentrancyGuard, OwnableUpgradeable {

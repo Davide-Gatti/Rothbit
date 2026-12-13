@@ -6,8 +6,8 @@ import {OwnableUpgradeable} from "@openzeppelin/contracts-upgradeable/access/Own
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import {ITAG} from "./Interfaces/ITAG.sol";
-import {IPROP} from "./Interfaces/IPROP.sol";
+import {ITAG} from "./Tokens/Interfaces/ITAG.sol";
+import {IPROP} from "./Tokens/Interfaces/IPROP.sol";
 
 
 contract ConversionPool is ReentrancyGuard, OwnableUpgradeable {
@@ -104,6 +104,25 @@ contract ConversionPool is ReentrancyGuard, OwnableUpgradeable {
         IPROP(_property).updateValue(_value);
         ITAG(TAG).updateValue(newTAGValue);
     }
+
+
+    /// @notice Rivaluta solo le riserve della Property che ha ridotto la supply.
+    function onPropertyBurn(uint previousSupply) external nonReentrant {
+
+        require(allowedProperties[msg.sender], "Property not allowed");
+        checkPropertyCategory(msg.sender);
+        require(IPROP(msg.sender).pool() == address(this), "Property pool mismatch");
+
+        uint supply = IERC20(msg.sender).totalSupply();
+        require(supply > 0 && supply == previousSupply - (previousSupply + 3) / 4, "Invalid burn");
+        uint deposited = depositedProperties[msg.sender];
+        if (deposited == 0) return;
+
+        uint value = IPROP(msg.sender).getValue();
+        uint increase = Math.mulDiv(deposited, value, supply) - Math.mulDiv(deposited, value, previousSupply);
+        ITAG(TAG).updateValue(ITAG(TAG).getValue() + increase);
+    }
+
 
 
 

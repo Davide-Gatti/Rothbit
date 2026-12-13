@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { EventEmitter } from 'node:events'
 import { prepareMoonpay } from '../scripts/dev-moonpay.mjs'
-import { connectAndroid } from '../scripts/dev-gasfree.mjs'
+import { connectAndroid } from '../scripts/dev-ethereum.mjs'
 
 
 const token = 't'.repeat(32)
@@ -98,11 +98,11 @@ test('Android connects both local ports for each device and preserves remote ser
         calls.push(args)
         return { status: 0, stdout: 'List of devices attached\nphone device\nemulator device\noffline offline\n' }
     }
-    await connectAndroid({ EXPO_PUBLIC_GASFREE_PROVIDER: 'http://127.0.0.1:8787/nile',
+    await connectAndroid({ EXPO_PUBLIC_ETHEREUM_PROXY_URL: 'http://127.0.0.1:8787',
         EXPO_PUBLIC_MOONPAY_SIGNING_ENDPOINT: 'http://127.0.0.1:8788/sign' }, { run })
     assert.deepEqual(calls.slice(1), ['phone', 'emulator'].flatMap(serial => [8787, 8788].map(port => ['-s', serial, 'reverse', 'tcp:' + port, 'tcp:' + port])))
     calls.length = 0
-    await connectAndroid({ EXPO_PUBLIC_GASFREE_PROVIDER: 'https://remote.example/nile',
+    await connectAndroid({ EXPO_PUBLIC_ETHEREUM_PROXY_URL: 'https://remote.example',
         EXPO_PUBLIC_MOONPAY_SIGNING_ENDPOINT: 'https://remote.example/sign' }, { run })
     assert.equal(calls.length, 0)
     await assert.rejects(connectAndroid({ EXPO_PUBLIC_MOONPAY_SIGNING_ENDPOINT: 'http://127.0.0.1:8788/sign' }, {

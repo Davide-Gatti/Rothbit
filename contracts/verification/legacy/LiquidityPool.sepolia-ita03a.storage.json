@@ -1,0 +1,116 @@
+{
+  "artifact": "deployments/ethereum/sepolia/ITA03A/artifacts/LiquidityPool.json",
+  "sha256": "1d0bd75277833315637223b9747c0f0d22bc6afa9c2b8c6f77291aa08a458589",
+  "storageLayout": {
+    "storage": [
+      {
+        "astId": 48024,
+        "contract": "src/liquidityPool.sol:LiquidityPool",
+        "label": "USDT",
+        "offset": 0,
+        "slot": "0",
+        "type": "t_address"
+      },
+      {
+        "astId": 48026,
+        "contract": "src/liquidityPool.sol:LiquidityPool",
+        "label": "TAG",
+        "offset": 0,
+        "slot": "1",
+        "type": "t_address"
+      },
+      {
+        "astId": 48028,
+        "contract": "src/liquidityPool.sol:LiquidityPool",
+        "label": "reserveUSDT",
+        "offset": 0,
+        "slot": "2",
+        "type": "t_uint256"
+      },
+      {
+        "astId": 48030,
+        "contract": "src/liquidityPool.sol:LiquidityPool",
+        "label": "reserveTAG",
+        "offset": 0,
+        "slot": "3",
+        "type": "t_uint256"
+      },
+      {
+        "astId": 48034,
+        "contract": "src/liquidityPool.sol:LiquidityPool",
+        "label": "liquidity",
+        "offset": 0,
+        "slot": "4",
+        "type": "t_mapping(t_address,t_uint256)"
+      },
+      {
+        "astId": 48038,
+        "contract": "src/liquidityPool.sol:LiquidityPool",
+        "label": "allowedProperties",
+        "offset": 0,
+        "slot": "5",
+        "type": "t_mapping(t_address,t_bool)"
+      },
+      {
+        "astId": 48042,
+        "contract": "src/liquidityPool.sol:LiquidityPool",
+        "label": "depositedProperties",
+        "offset": 0,
+        "slot": "6",
+        "type": "t_mapping(t_address,t_uint256)"
+      },
+      {
+        "astId": 48044,
+        "contract": "src/liquidityPool.sol:LiquidityPool",
+        "label": "totalLiquidity",
+        "offset": 0,
+        "slot": "7",
+        "type": "t_uint256"
+      },
+      {
+        "astId": 48049,
+        "contract": "src/liquidityPool.sol:LiquidityPool",
+        "label": "poolTAG",
+        "offset": 0,
+        "slot": "8",
+        "type": "t_string_storage"
+      }
+    ],
+    "types": {
+      "t_address": {
+        "encoding": "inplace",
+        "label": "address",
+        "numberOfBytes": "20"
+      },
+      "t_bool": {
+        "encoding": "inplace",
+        "label": "bool",
+        "numberOfBytes": "1"
+      },
+      "t_mapping(t_address,t_bool)": {
+        "encoding": "mapping",
+        "key": "t_address",
+        "label": "mapping(address => bool)",
+        "numberOfBytes": "32",
+        "value": "t_bool"
+      },
+      "t_mapping(t_address,t_uint256)": {
+        "encoding": "mapping",
+        "key": "t_address",
+        "label": "mapping(address => uint256)",
+        "numberOfBytes": "32",
+        "value": "t_uint256"
+      },
+      "t_string_storage": {
+        "encoding": "bytes",
+        "label": "string",
+        "numberOfBytes": "32"
+      },
+      "t_uint256": {
+        "encoding": "inplace",
+        "label": "uint256",
+        "numberOfBytes": "32"
+      }
+    }
+  }
+}

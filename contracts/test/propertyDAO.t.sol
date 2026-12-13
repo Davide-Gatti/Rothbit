@@ -5,8 +5,8 @@ import {TrieProof} from "@openzeppelin/contracts/utils/cryptography/TrieProof.so
 import {TransparentUpgradeableProxy} from "@openzeppelin/contracts/proxy/transparent/TransparentUpgradeableProxy.sol";
 import {Test} from "forge-std/Test.sol";
 import {Property} from "../src/Tokens/Property.sol";
-import {PropertyDAO, IPropertySuspension} from "../src/DAO/PropertyDAO.sol";
-import {PropertySnapshot} from "../src/DAO/PropertySnapshot.sol";
+import {AbstractDAO, IPropertySuspension} from "../src/DAO/AbstractDAO.sol";
+import {PropertySnapshot} from "../src/DAO/Snapshot.sol";
 
 
 
@@ -41,14 +41,17 @@ contract DAOSuspensionFixture is IPropertySuspension {
 
 
 
+contract AbstractDAOFixture is AbstractDAO {}
+
+
+
 contract PropertyDAOTest is Test {
 
     uint constant UNIT = 10**6;
     bytes32 constant DEED = keccak256("Atto");
-    bytes32 constant SUBJECT = keccak256("Incarico");
 
     Property property;
-    PropertyDAO dao;
+    AbstractDAO dao;
     DAOSuspensionFixture suspension;
 
     address alice = vm.addr(101);
@@ -98,7 +101,8 @@ contract PropertyDAOTest is Test {
 
         dao = deployDAO(address(property), address(this));
         assertEq(dao.activeMandate(), 0);
-        expectProposeRevert("Initial mandate pending", bob, false);
+        dao.syncDAO();
+        assertEq(dao.consultationCount(), 0);
 
         vm.expectRevert("Only registrar may record designation");
         vm.prank(alice);
@@ -119,8 +123,8 @@ contract PropertyDAOTest is Test {
         assertEq(dao.activeMandate(), 1);
         assertEq(dao.consultationCount(), 0);
 
-        openConsultation();
-        assertEq(dao.getConsultation(1).openingMandate, 1);
+        dao.syncDAO();
+        assertEq(dao.consultationCount(), 0);
     }
 
 
@@ -149,7 +153,7 @@ contract PropertyDAOTest is Test {
         dao.acceptInitialMandate(designation, DEED, direct(bob));
 
         openConsultation();
-        assertEq(dao.getConsultation(1).openingMandate, 0);
+        assertEq(dao.consultationCount(), 1);
     }
 
 
@@ -173,8 +177,8 @@ contract PropertyDAOTest is Test {
         dao.registerInitialDesignation(carol);
 
         uint deadline = block.timestamp + 1 days;
-        bytes32 digest = authorizationDigest(carol, PropertyDAO.Action.AcceptInitialMandate, 3, DEED, deadline);
-        PropertyDAO.Authorization memory auth = PropertyDAO.Authorization(carol, deadline, abi.encode(digest));
+        bytes32 digest = authorizationDigest(carol, AbstractDAO.Action.AcceptInitialMandate, 3, DEED, deadline);
+        AbstractDAO.Authorization memory auth = AbstractDAO.Authorization(carol, deadline, abi.encode(digest));
 
         dao.acceptInitialMandate(3, DEED, auth);
 
@@ -183,52 +187,10 @@ contract PropertyDAOTest is Test {
     }
 
 
-    function test_usesExistingSepoliaPropertyBytecode() public {
-
-        string memory artifact = vm.envOr("DAO_LEGACY_PROPERTY_ARTIFACT", string(""));
-        if (bytes(artifact).length == 0) {
-            vm.skip(true);
-            return;
-        }
-
-        bytes memory creation = vm.getCode(artifact);
-        bytes memory input = bytes.concat(creation, abi.encode(
-            "Rothbit Demo Property", "PROP", "ITA03A", address(this), address(this), uint(500_000 * UNIT)
-        ));
-        address deployed;
-        assembly ("memory-safe") {
-            deployed := create(0, add(input, 0x20), mload(input))
-        }
-        assertNotEq(deployed, address(0));
-
-        property = Property(deployed);
-        property.setPool(pool);
-        assertEq(property.totalSupply(), 20_000_000 * UNIT);
-        property.transfer(alice, 5_250_000 * UNIT);
-        property.transfer(bob, 5_250_000 * UNIT);
-        property.transfer(carol, 4_250_000 * UNIT);
-        property.transfer(pool, 5_250_000 * UNIT);
-
-        // I valori delle prove coincidono con gli slot del bytecode storico effettivo.
-        assertEq(uint(vm.load(deployed, bytes32(uint(2)))), property.totalSupply());
-        assertEq(uint(vm.load(deployed, bytes32(balanceSlot(alice)))), property.balanceOf(alice));
-        assertEq(uint(vm.load(deployed, bytes32(balanceSlot(pool)))), property.balanceOf(pool));
-
-        dao = deployDAO(deployed, address(this));
-        installAndResignInitialBeneficiary(bob);
-        openConsultation();
-        assertEq(dao.getConsultation(1).eligibleWeight, 20_000_000 * UNIT);
-        castVote(1, alice, alice);
-        castVote(1, bob, alice);
-        closeVoting(1);
-        assertEq(uint(dao.recordOutcome(1)), uint(PropertyDAO.Outcome.Elected));
-    }
-
-
     function test_snapshotQuorumAndLateTransfers() public {
 
         openConsultation();
-        PropertyDAO.Consultation memory consultation = dao.getConsultation(1);
+        AbstractDAO.Consultation memory consultation = dao.getConsultation(1);
         assertEq(consultation.eligibleWeight, 21_000_000 * UNIT);
         assertEq(consultation.snapshotBlock, block.number - 1);
 
@@ -242,7 +204,7 @@ contract PropertyDAOTest is Test {
         assertEq(weight, 5_250_000 * UNIT);
 
         vm.warp(consultation.closesAt + 1);
-        assertEq(uint(dao.recordOutcome(1)), uint(PropertyDAO.Outcome.Elected));
+        assertEq(uint(dao.recordOutcome(1)), uint(AbstractDAO.Outcome.Elected));
     }
 
 
@@ -257,153 +219,9 @@ contract PropertyDAOTest is Test {
         castVote(1, carol, carol);
 
         closeVoting(1);
-        assertEq(uint(dao.recordOutcome(1)), uint(PropertyDAO.Outcome.Elected));
+        assertEq(uint(dao.recordOutcome(1)), uint(AbstractDAO.Outcome.Elected));
         (address beneficiary,,) = dao.mandates(2);
         assertEq(beneficiary, carol);
-    }
-
-
-    function test_incumbentWinsTieAndConfirmationKeepsMandate() public {
-
-        openIncumbentTie();
-        setSuspension(2, IPropertySuspension.Status.NotSuspended, IPropertySuspension.Status.NotSuspended);
-
-        assertEq(uint(dao.recordOutcome(2)), uint(PropertyDAO.Outcome.Confirmed));
-        assertEq(dao.activeMandate(), 2);
-        assertEq(dao.mandateCount(), 2);
-    }
-
-
-    function test_suspensionAtOpeningRemovesPriorityEvenAfterResumption() public {
-
-        openIncumbentTie();
-        setSuspension(2, IPropertySuspension.Status.Suspended, IPropertySuspension.Status.NotSuspended);
-
-        assertBobElected();
-    }
-
-
-    function test_suspensionAtClosingRemovesPriorityWithOpeningUnknown() public {
-
-        openIncumbentTie();
-        setSuspension(2, IPropertySuspension.Status.Unknown, IPropertySuspension.Status.Suspended);
-
-        assertBobElected();
-    }
-
-
-    function test_suspensionAfterClosingDoesNotAffectTie() public {
-
-        openIncumbentTie();
-        setSuspension(2, IPropertySuspension.Status.NotSuspended, IPropertySuspension.Status.NotSuspended);
-
-        vm.warp(dao.getConsultation(2).closesAt + 1 days);
-        suspension.setStatus(address(property), alice, block.timestamp, IPropertySuspension.Status.Suspended);
-
-        assertEq(uint(dao.recordOutcome(2)), uint(PropertyDAO.Outcome.Confirmed));
-    }
-
-
-    function test_missingSuspensionDataLeavesDecisiveTiePendingUntilVerified() public {
-
-        openIncumbentTie();
-        setSuspension(2, IPropertySuspension.Status.NotSuspended, IPropertySuspension.Status.Unknown);
-
-        vm.expectRevert(abi.encodeWithSelector(PropertyDAO.SuspensionStatusPending.selector, 2));
-        dao.recordOutcome(2);
-        assertEq(dao.activeMandate(), 2);
-        assertEq(uint(dao.getConsultation(2).outcome), uint(PropertyDAO.Outcome.Pending));
-
-        vm.warp(dao.getConsultation(2).nextProposalAt);
-        setSuspension(2, IPropertySuspension.Status.NotSuspended, IPropertySuspension.Status.Suspended);
-        assertBobElected();
-    }
-
-
-    function test_unresolvedTieClosesAtNextProposalAndKeepsMandate() public {
-
-        openIncumbentTie();
-        setSuspension(2, IPropertySuspension.Status.NotSuspended, IPropertySuspension.Status.Unknown);
-        uint nextProposalAt = dao.getConsultation(2).nextProposalAt;
-
-        vm.warp(nextProposalAt - 1);
-        vm.expectRevert(abi.encodeWithSelector(PropertyDAO.SuspensionStatusPending.selector, 2));
-        dao.recordOutcome(2);
-
-        vm.warp(nextProposalAt);
-        assertEq(uint(dao.recordOutcome(2)), uint(PropertyDAO.Outcome.TechnicallyInvalid));
-        assertEq(dao.getConsultation(2).winningChoice, address(0));
-        assertEq(dao.activeMandate(), 2);
-        assertEq(dao.mandateCount(), 2);
-
-        openConsultation();
-        assertEq(dao.consultationCount(), 3);
-    }
-
-
-    function test_missingSuspensionDataDoesNotBlockTieWhenBothCriteriaAgree() public {
-
-        electAlice();
-        vm.warp(dao.getConsultation(1).nextProposalAt);
-
-        openConsultation();
-        nominate(2, bob);
-        castVote(2, bob, bob);
-        castVote(2, alice, alice);
-
-        closeVoting(2);
-        assertEq(uint(dao.recordOutcome(2)), uint(PropertyDAO.Outcome.Confirmed));
-    }
-
-
-    function test_suspendedIncumbentCanStillWinWithoutTie() public {
-
-        electAlice();
-        vm.warp(dao.getConsultation(1).nextProposalAt);
-        openConsultation();
-
-        setSuspension(2, IPropertySuspension.Status.Suspended, IPropertySuspension.Status.Suspended);
-        castVote(2, alice, alice);
-        castVote(2, bob, alice);
-
-        closeVoting(2);
-        assertEq(uint(dao.recordOutcome(2)), uint(PropertyDAO.Outcome.Confirmed));
-    }
-
-
-    function test_revocationCannotEndMandateAlreadyResigned() public {
-
-        electAlice();
-        vm.warp(dao.getConsultation(1).nextProposalAt);
-
-        openConsultation();
-        castVote(2, bob, address(0));
-        castVote(2, carol, address(0));
-
-        uint deadline = block.timestamp + 1 hours;
-        bytes32 digest = authorizationDigest(alice, PropertyDAO.Action.Resign, 2, bytes32(0), deadline);
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(101, digest);
-        PropertyDAO.Authorization memory auth = PropertyDAO.Authorization(alice, deadline, abi.encodePacked(r, s, v));
-        dao.resign(2, auth);
-
-        assertEq(dao.activeMandate(), 0);
-        closeVoting(2);
-        assertEq(uint(dao.recordOutcome(2)), uint(PropertyDAO.Outcome.MandateAlreadyEnded));
-    }
-
-
-    function test_revocationEndsActiveMandate() public {
-
-        electAlice();
-        vm.warp(dao.getConsultation(1).nextProposalAt);
-        openConsultation();
-
-        castVote(2, bob, address(0));
-        castVote(2, carol, address(0));
-
-        closeVoting(2);
-        assertEq(uint(dao.recordOutcome(2)), uint(PropertyDAO.Outcome.Revoked));
-        assertEq(dao.activeMandate(), 0);
     }
 
 
@@ -417,18 +235,18 @@ contract PropertyDAOTest is Test {
         property.transfer(pool, 1);
 
         closeVoting(1);
-        assertEq(uint(dao.recordOutcome(1)), uint(PropertyDAO.Outcome.CandidateBelowMinimum));
+        assertEq(uint(dao.recordOutcome(1)), uint(AbstractDAO.Outcome.CandidateBelowMinimum));
         assertEq(dao.activeMandate(), 0);
     }
 
 
-    function test_exactQuorumAndProposalInterval() public {
+    function test_exactQuorumAndNoElectionDuringMandate() public {
 
         openConsultation();
         castVote(1, alice, alice);
         castVote(1, bob, alice);
 
-        PropertyDAO.Consultation memory consultation = dao.getConsultation(1);
+        AbstractDAO.Consultation memory consultation = dao.getConsultation(1);
         assertEq(consultation.participation * 2, consultation.eligibleWeight);
 
         vm.warp(consultation.closesAt);
@@ -436,15 +254,10 @@ contract PropertyDAOTest is Test {
         vm.prank(carol);
         dao.vote(1, alice, proof(balanceSlot(carol)), direct(carol));
 
-        vm.warp(consultation.nextProposalAt - 1);
-        expectProposeRevert("Previous outcome pending", alice, false);
-
-        assertEq(uint(dao.recordOutcome(1)), uint(PropertyDAO.Outcome.Elected));
-        expectProposeRevert("Proposal interval not elapsed", alice, false);
-
-        vm.warp(consultation.nextProposalAt);
-        openConsultation();
-        assertEq(dao.consultationCount(), 2);
+        dao.syncDAO();
+        assertEq(dao.activeMandate(), 2);
+        dao.syncDAO();
+        assertEq(dao.consultationCount(), 1);
     }
 
 
@@ -452,21 +265,17 @@ contract PropertyDAOTest is Test {
 
         vm.prank(alice);
         property.transfer(pool, 4_250_000 * UNIT + 1);
-        expectProposeRevert("Proposal balance below minimum", alice, false);
-
-        vm.prank(bob);
-        property.transfer(alice, 1);
-        expectProposeRevert("Candidate balance below minimum", alice, true);
-
         buildSnapshot();
-        vm.prank(alice);
-        dao.propose(SUBJECT, "ipfs://proposta", false, direct(alice));
+        vm.prank(address(998));
+        dao.syncDAO();
+        vm.expectRevert("Candidate balance below minimum");
+        nominate(1, alice);
         bindSnapshot(1);
 
         nominate(1, carol);
         castVote(1, alice, carol);
         closeVoting(1);
-        assertEq(uint(dao.recordOutcome(1)), uint(PropertyDAO.Outcome.NoQuorum));
+        assertEq(uint(dao.recordOutcome(1)), uint(AbstractDAO.Outcome.NoQuorum));
         assertEq(dao.activeMandate(), 0);
     }
 
@@ -475,7 +284,7 @@ contract PropertyDAOTest is Test {
 
         buildSnapshot();
         vm.prank(alice);
-        dao.propose(SUBJECT, "ipfs://proposta", true, direct(alice));
+        dao.syncDAO();
 
         bytes[] memory accountProof = new bytes[](1);
         accountProof[0] = accountLeaf;
@@ -486,35 +295,28 @@ contract PropertyDAOTest is Test {
         dao.recordSnapshot(1, wrongHeader, accountProof, supplyProof);
 
         closeVoting(1);
-        vm.expectRevert("Snapshot pending");
-        dao.recordOutcome(1);
 
+        assertEq(uint(dao.recordOutcome(1)), uint(AbstractDAO.Outcome.TechnicallyInvalid));
+        vm.expectRevert("Snapshot unavailable");
         bindSnapshot(1);
-        assertEq(uint(dao.recordOutcome(1)), uint(PropertyDAO.Outcome.NoQuorum));
     }
 
 
-    function test_missingSnapshotClosesAtNextProposalAndRejectsLateSnapshot() public {
+    function test_noCandidatesRetryAfterThirtyDays() public {
 
         buildSnapshot();
-        vm.prank(alice);
-        dao.propose(SUBJECT, "ipfs://proposta", true, direct(alice));
-        uint nextProposalAt = dao.getConsultation(1).nextProposalAt;
-
-        vm.warp(nextProposalAt - 1);
-        vm.expectRevert("Snapshot pending");
-        dao.recordOutcome(1);
-
-        vm.warp(nextProposalAt);
-        vm.expectRevert("Snapshot pending");
-        dao.recordOutcome(2);
-        assertEq(uint(dao.recordOutcome(1)), uint(PropertyDAO.Outcome.TechnicallyInvalid));
-        assertEq(dao.activeMandate(), 0);
-
-        vm.expectRevert("Snapshot unavailable");
+        dao.syncDAO();
         bindSnapshot(1);
-
+        closeVoting(1);
+        dao.syncDAO();
+        uint next = dao.nextElectionAt();
+        assertEq(next, dao.getConsultation(1).closesAt + 30 days);
+        vm.warp(next - 1);
+        dao.syncDAO();
+        assertEq(dao.consultationCount(), 1);
+        vm.warp(next);
         openConsultation();
+        dao.syncDAO();
         assertEq(dao.consultationCount(), 2);
     }
 
@@ -535,7 +337,7 @@ contract PropertyDAOTest is Test {
         buildSnapshot();
 
         vm.prank(alice);
-        dao.propose(SUBJECT, "ipfs://proposta", true, direct(alice));
+        dao.syncDAO();
 
         bytes[] memory accountProof = new bytes[](1);
         accountProof[0] = accountLeaf;
@@ -561,17 +363,17 @@ contract PropertyDAOTest is Test {
         castVote(1, bob, alice);
 
         bytes[] memory poolProof = proof(balanceSlot(pool));
-        PropertyDAO.Authorization memory auth = direct(pool);
+        AbstractDAO.Authorization memory auth = direct(pool);
         vm.expectRevert("Wallet not eligible");
         vm.prank(pool);
         dao.vote(1, alice, poolProof, auth);
 
-        PropertyDAO.Consultation memory consultation = dao.getConsultation(1);
+        AbstractDAO.Consultation memory consultation = dao.getConsultation(1);
         assertEq(consultation.participation, 9_500_000 * UNIT);
         assertEq(consultation.eligibleWeight, 21_000_000 * UNIT);
 
         closeVoting(1);
-        assertEq(uint(dao.recordOutcome(1)), uint(PropertyDAO.Outcome.NoQuorum));
+        assertEq(uint(dao.recordOutcome(1)), uint(AbstractDAO.Outcome.NoQuorum));
     }
 
 
@@ -581,7 +383,7 @@ contract PropertyDAOTest is Test {
 
         address emptyWallet = walletWithNewBranch(4000);
         bytes[] memory balanceProof = proof(balanceSlot(emptyWallet));
-        PropertyDAO.Authorization memory auth = direct(emptyWallet);
+        AbstractDAO.Authorization memory auth = direct(emptyWallet);
 
         vm.expectRevert();
         vm.prank(emptyWallet);
@@ -596,7 +398,7 @@ contract PropertyDAOTest is Test {
         openConsultation();
 
         bytes[] memory bobProof = proof(balanceSlot(bob));
-        PropertyDAO.Authorization memory auth = direct(alice);
+        AbstractDAO.Authorization memory auth = direct(alice);
 
         vm.expectRevert("Choice unavailable");
         vm.prank(alice);
@@ -619,68 +421,28 @@ contract PropertyDAOTest is Test {
 
         bytes32 digest = voteDigest(alice, choice, deadline);
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(101, digest);
-        PropertyDAO.Authorization memory auth = PropertyDAO.Authorization(alice, deadline, abi.encodePacked(r, s, v));
+        AbstractDAO.Authorization memory auth = AbstractDAO.Authorization(alice, deadline, abi.encodePacked(r, s, v));
         bytes[] memory aliceProof = proof(balanceSlot(alice));
         dao.vote(1, alice, aliceProof, auth);
 
-        vm.expectRevert("Vote already recorded");
+        vm.expectRevert("Invalid authorization");
         vm.prank(address(0x1234));
         dao.vote(1, alice, aliceProof, auth);
 
-        auth = PropertyDAO.Authorization(carol, deadline, abi.encode(voteDigest(carol, choice, deadline)));
+        auth = AbstractDAO.Authorization(carol, deadline, abi.encode(voteDigest(carol, choice, deadline)));
         dao.vote(1, alice, proof(balanceSlot(carol)), auth);
 
         closeVoting(1);
-        assertEq(uint(dao.recordOutcome(1)), uint(PropertyDAO.Outcome.Elected));
+        assertEq(uint(dao.recordOutcome(1)), uint(AbstractDAO.Outcome.Elected));
     }
 
 
 
-    function openIncumbentTie() private {
-
-        electAlice();
-        vm.warp(dao.getConsultation(1).nextProposalAt);
-
-        openConsultation();
-        nominate(2, bob);
-        castVote(2, alice, alice);
-        castVote(2, bob, bob);
-
-        closeVoting(2);
-    }
-
-
-    function setSuspension(uint id, IPropertySuspension.Status opening, IPropertySuspension.Status closing) private {
-
-        PropertyDAO.Consultation memory consultation = dao.getConsultation(id);
-        suspension.setStatus(address(property), alice, consultation.opensAt, opening);
-        suspension.setStatus(address(property), alice, consultation.closesAt, closing);
-    }
-
-
-    function assertBobElected() private {
-
-        assertEq(uint(dao.recordOutcome(2)), uint(PropertyDAO.Outcome.Elected));
-        (address beneficiary,,) = dao.mandates(dao.activeMandate());
-        assertEq(beneficiary, bob);
-    }
-
-
-    function electAlice() private {
-
-        openConsultation();
-        castVote(1, alice, alice);
-        castVote(1, bob, alice);
-        closeVoting(1);
-        dao.recordOutcome(1);
-    }
-
-
-    function deployDAO(address propertyAddress, address registrar) private returns(PropertyDAO) {
-        return PropertyDAO(address(new TransparentUpgradeableProxy(
-            address(new PropertyDAO()),
+    function deployDAO(address propertyAddress, address registrar) private returns(AbstractDAO) {
+        return AbstractDAO(address(new TransparentUpgradeableProxy(
+            address(new AbstractDAOFixture()),
             address(this),
-            abi.encodeCall(PropertyDAO.initialize, (propertyAddress, DEED, "ipfs://atto", address(suspension), registrar))
+            abi.encodeCall(AbstractDAO.initialize, (propertyAddress, DEED, "ipfs://atto", address(suspension), registrar))
         )));
     }
 
@@ -702,7 +464,9 @@ contract PropertyDAOTest is Test {
         buildSnapshot();
 
         vm.prank(alice);
-        uint id = dao.propose(SUBJECT, "ipfs://proposta", true, direct(alice));
+        dao.syncDAO();
+        uint id = dao.consultationCount();
+        nominate(id, alice);
 
         bindSnapshot(id);
     }
@@ -736,35 +500,27 @@ contract PropertyDAOTest is Test {
     }
 
 
-    function expectProposeRevert(string memory message, address wallet, bool candidate) private {
-
-        vm.expectRevert(bytes(message));
-        vm.prank(wallet);
-        dao.propose(SUBJECT, "ipfs://proposta", candidate, direct(wallet));
-    }
-
-
     function voteDigest(address wallet, bytes32 choice, uint deadline) private view returns(bytes32) {
 
-        return authorizationDigest(wallet, PropertyDAO.Action.Vote, 1, choice, deadline);
+        return authorizationDigest(wallet, AbstractDAO.Action.Vote, 1, choice, deadline);
     }
 
 
     function authorizationDigest(
         address wallet,
-        PropertyDAO.Action action,
+        AbstractDAO.Action action,
         uint referenceId,
         bytes32 dataHash,
         uint deadline
     ) private view returns(bytes32) {
 
-        bytes32 payload = keccak256(abi.encode(dao.AUTHORIZATION_TYPEHASH(), wallet, action, referenceId, dataHash, deadline));
+        bytes32 payload = keccak256(abi.encode(dao.AUTHORIZATION_TYPEHASH(), wallet, action, referenceId, dataHash, dao.nonces(wallet), deadline));
         return keccak256(abi.encodePacked(hex"1901", dao.domainSeparator(), payload));
     }
 
 
-    function direct(address wallet) private pure returns(PropertyDAO.Authorization memory) {
-        return PropertyDAO.Authorization(wallet, 0, "");
+    function direct(address wallet) private pure returns(AbstractDAO.Authorization memory) {
+        return AbstractDAO.Authorization(wallet, 0, "");
     }
 
 

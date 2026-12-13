@@ -2,6 +2,7 @@
 pragma solidity ^0.8.31;
 
 import {ITransparentUpgradeableProxy} from "@openzeppelin/contracts/proxy/transparent/TransparentUpgradeableProxy.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {poolAdmin} from "./helpers/PoolProxy.sol";
 
 import {RealTokens} from "./helpers/RealTokens.sol";
@@ -56,12 +57,56 @@ contract LendingTest is RealTokens {
     }
 
     function open(bool reverse) internal {
+
+        open(reverse, 400e6);
+    }
+
+
+    function open(bool reverse, uint amount) internal {
+
         vm.prank(alice);
         lending.lend(reverse ? address(tag) : address(quote), 1000e6);
         vm.startPrank(bob);
         lending.lend(reverse ? address(quote) : address(tag), 1000e6);
-        lending.borrow(reverse ? address(tag) : address(quote), 400e6);
+        lending.borrow(reverse ? address(tag) : address(quote), amount);
         vm.stopPrank();
+    }
+
+
+    function testFuzzBorrowAndRepayBothAssets(bool tagDebt, uint96 loanInput, uint96 repaymentInput) public {
+
+        uint funding = 1000e6;
+        uint amount = bound(uint(loanInput), 2, funding / 2);
+        uint repayment = bound(uint(repaymentInput), 1, amount - 1);
+        address asset = tagDebt ? address(tag) : address(quote);
+        address collateral = tagDebt ? address(quote) : address(tag);
+        uint initialAsset = IERC20(asset).balanceOf(bob);
+        uint initialCollateral = IERC20(collateral).balanceOf(bob);
+
+        open(tagDebt, amount);
+        (uint capacity, uint debt, uint health) = lending.accountData(bob);
+        assertEq(capacity, funding / 2);
+        assertEq(debt, amount);
+        assertGe(health, 1e18);
+        assertEq(lending.getReserve(asset).cash, funding - amount);
+
+        vm.startPrank(bob);
+        lending.repay(asset, repayment);
+        assertEq(lending.debtBalance(bob, asset), amount - repayment);
+        assertEq(lending.getReserve(asset).cash, funding - amount + repayment);
+        lending.repay(asset, type(uint).max);
+        lending.withdraw(collateral, type(uint).max);
+        vm.stopPrank();
+
+        assertEq(IERC20(asset).balanceOf(bob), initialAsset);
+        assertEq(IERC20(collateral).balanceOf(bob), initialCollateral);
+        LendingStorage.Reserve memory reserve = lending.getReserve(asset);
+        assertEq(reserve.cash, funding);
+        assertEq(reserve.lent, funding);
+        assertEq(reserve.borrowed, 0);
+        assertEq(reserve.debtShares, 0);
+        assertEq(lending.userDebtShares(bob, asset), 0);
+        assertEq(lending.getReserve(collateral).lendShares, 0);
     }
 
     function testBorrowBothDirections() public {

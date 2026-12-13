@@ -3,18 +3,17 @@ pragma solidity ^0.8.31;
 
 import {IPropertyMintCall} from "./helpers/PropertyMintCall.sol";
 
-import {deployPool} from "./helpers/PoolProxy.sol";
+import {deployConversionPool} from "./helpers/PoolProxy.sol";
 
 import {RealTokens} from "./helpers/RealTokens.sol";
 import {Property} from "../src/Tokens/Property.sol";
 import {TAG as TAGToken} from "../src/Tokens/TAG.sol";
-import {LiquidityPool} from "../verification/legacy/liquidityPool.sol";
+import {ConversionPool} from "../src/ConversionPool.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 contract PropertyValuationTest is RealTokens {
     function setUp() public {
         deployTokens();
-        initialize();
     }
 
     function test_revalueWithoutDepositDoesNotChangeTAG() public {
@@ -34,7 +33,7 @@ contract PropertyValuationTest is RealTokens {
 
     function test_increaseDecreaseAndRepeatedValue() public {
         vm.prank(alice);
-        pool.propertyToTAG(address(property), 1000);
+        pool.propertyToTAG(address(property), 1000, 0);
         uint supply = tag.totalSupply();
         revalueProperty(pool, property, 2 * INITIAL_SUPPLY);
         assertEq(tag.getValue(), INITIAL_SUPPLY + 2000);
@@ -50,8 +49,8 @@ contract PropertyValuationTest is RealTokens {
         pool.addAllowedProperty(address(quote));
         quote.setPool(address(pool));
         vm.startPrank(alice);
-        pool.propertyToTAG(address(property), 1000);
-        pool.propertyToTAG(address(quote), 2000);
+        pool.propertyToTAG(address(property), 1000, 0);
+        pool.propertyToTAG(address(quote), 2000, 0);
         assertTrue(property.transfer(address(pool), 500));
         vm.stopPrank();
         revalueProperty(pool, property, 2 * INITIAL_SUPPLY);
@@ -63,7 +62,7 @@ contract PropertyValuationTest is RealTokens {
         amount = bound(amount, 1, USER_BALANCE);
         value = bound(value, 1, 4 * INITIAL_SUPPLY);
         vm.prank(alice);
-        pool.propertyToTAG(address(property), amount);
+        pool.propertyToTAG(address(property), amount, 0);
         uint beforeValue = tag.getValue();
         revalueProperty(pool, property, value);
         assertEq(tag.getValue(), INITIAL_SUPPLY + Math.mulDiv(amount, value, INITIAL_SUPPLY));
@@ -77,7 +76,7 @@ contract PropertyValuationTest is RealTokens {
         pool.updatePropertyValue(address(property), 1);
         vm.expectRevert("Caller must be pool");
         property.updateValue(1);
-        vm.expectRevert("Property must be contract");
+        vm.expectRevert("Property address must not be zero");
         pool.updatePropertyValue(address(0), 1);
         vm.expectRevert("Property not allowed");
         pool.updatePropertyValue(address(quote), 1);
@@ -114,7 +113,7 @@ contract PropertyValuationTest is RealTokens {
     function test_tagUpdateFailureRollsBackProperty() public {
         Property other = new Property("Other", "OTHER", "ITA03A", address(this), alice, 10);
         TAGToken unlinked = new TAGToken(address(this), "ITA03A");
-        LiquidityPool target = deployPool(address(quote), address(unlinked), address(this));
+        ConversionPool target = deployConversionPool(address(unlinked), address(this), "ITA03A");
         target.addAllowedProperty(address(other));
         other.setPool(address(target));
         vm.warp(other.lastValueUpdate() + 365 days);
@@ -130,7 +129,7 @@ contract PropertyValuationTest is RealTokens {
     function testFuzz_rejectedMintPreservesCollateral(uint amount, uint minted) public {
         amount = bound(amount, 1, USER_BALANCE);
         vm.prank(alice);
-        pool.propertyToTAG(address(property), amount);
+        pool.propertyToTAG(address(property), amount, 0);
         bytes32 before = snapshot(bob);
         vm.warp(property.deployedAt() + 365 days);
         vm.expectRevert();
@@ -144,8 +143,8 @@ contract PropertyValuationTest is RealTokens {
         pool.addAllowedProperty(address(quote));
         quote.setPool(address(pool));
         vm.startPrank(alice);
-        pool.propertyToTAG(address(property), 1e12);
-        pool.propertyToTAG(address(quote), 2000);
+        pool.propertyToTAG(address(property), 1e12, 0);
+        pool.propertyToTAG(address(quote), 2000, 0);
         assertTrue(property.transfer(address(pool), 1e12));
         vm.stopPrank();
         bytes32 before = snapshot(bob);
@@ -178,12 +177,12 @@ contract PropertyValuationTest is RealTokens {
 
     function test_redemptionAfterRejectedMintUsesFixedSupply() public {
         vm.prank(alice);
-        pool.propertyToTAG(address(property), 1e12);
+        pool.propertyToTAG(address(property), 1e12, 0);
         vm.warp(property.deployedAt() + 365 days);
         vm.expectRevert();
         IPropertyMintCall(address(property)).mint(bob, 1);
         uint expectedTAGValue = INITIAL_SUPPLY + Math.mulDiv(1e12, INITIAL_SUPPLY, property.totalSupply());
-        uint redeemed = Math.mulDiv(998_000, expectedTAGValue, tag.totalSupply());
+        uint redeemed = Math.mulDiv(1_000_000, expectedTAGValue, tag.totalSupply());
         uint expectedProperty = Math.mulDiv(redeemed, property.totalSupply(), INITIAL_SUPPLY);
         uint balance = property.balanceOf(alice);
         vm.prank(alice);

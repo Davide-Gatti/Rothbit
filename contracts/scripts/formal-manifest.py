@@ -19,15 +19,18 @@ def run(*args, profile=None):
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
+configs = {p: json.loads(run('forge', 'config', '--json', profile=p)['stdout'])
+           for p in ('default', 'formal', 'security')}
+formal_out = Path(configs['formal']['out'])
 files = set()
-for directory in ('src', 'test', 'script', 'scripts', 'verification/smoke'):
+for directory in ('src', 'test', 'script', 'scripts'):
     for path in Path(directory).rglob('*'):
-        if path.is_file() and path.suffix in ('.sol', '.py', '.sh', '.toml') and not {'out', 'cache'} & set(path.parts):
+        if path.is_file() and path.suffix in ('.sol', '.py', '.sh', '.toml') and not {'out', 'cache', 'out-kontrol', 'cache-kontrol'} & set(path.parts):
             files.add(path)
 for path in ('foundry.toml', 'foundry.lock', 'remappings.txt', 'kontrol.toml'):
     files.add(Path(path))
 # Imported dependency sources recorded by the compiler, including local modifications.
-for artifact in Path('out-formal').glob('*/*.json'):
+for artifact in formal_out.glob('*/*.json'):
     data = json.loads(artifact.read_text())
     metadata = data.get('metadata', {})
     if isinstance(metadata, str):
@@ -44,7 +47,7 @@ for name, args in {'forge': ['forge', '--version'], 'kontrol': ['kontrol', 'vers
 result = {
     'recorded_at': datetime.now(timezone.utc).isoformat(),
     'versions': versions,
-    'configs': {p: json.loads(run('forge', 'config', '--json', profile=p)['stdout']) for p in ('default', 'formal', 'security')},
+    'configs': configs,
     'dependencies': {p: run('git', '-C', p, 'rev-parse', 'HEAD')['stdout'] for p in
                      ('lib/openzeppelin-contracts', 'lib/openzeppelin-contracts/lib/forge-std')},
     'sha256': {str(p): sha(p) for p in sorted(files)},
@@ -52,18 +55,29 @@ result = {
     'production_artifacts': {},
     'compiler_versions': {},
 }
-for name in ('Property', 'TAG', 'LiquidityPool', 'TransparentUpgradeableProxy', 'ProxyAdmin'):
+production_sources = {
+    'Property': 'src/Tokens/Property.sol',
+    'TAG': 'src/Tokens/TAG.sol',
+    'ConversionPool': 'src/ConversionPool.sol',
+    'LendingPool': 'src/Lending/LendingPool.sol',
+    'TransparentUpgradeableProxy': 'lib/openzeppelin-contracts/contracts/proxy/transparent/TransparentUpgradeableProxy.sol',
+    'ProxyAdmin': 'lib/openzeppelin-contracts/contracts/proxy/transparent/ProxyAdmin.sol',
+}
+for name, source in production_sources.items():
     artifacts = {}
-    for out in ('out', 'out-formal'):
-        candidates = list(Path(out).glob(f'*/{name}.json'))
-        if len(candidates) == 1:
-            artifact = json.loads(candidates[0].read_text())
-            metadata = artifact.get('metadata', {})
-            if isinstance(metadata, str):
-                metadata = json.loads(metadata)
-            result['compiler_versions'][name] = metadata.get('compiler', {})
-            artifacts[out] = {k: hashlib.sha256(artifact[k]['object'].encode()).hexdigest()
-                              for k in ('bytecode', 'deployedBytecode')}
+    for out in (Path(configs['default']['out']), formal_out):
+        path = out / Path(source).name / f'{name}.json'
+        if not path.is_file():
+            continue
+        artifact = json.loads(path.read_text())
+        metadata = artifact.get('metadata', {})
+        if isinstance(metadata, str):
+            metadata = json.loads(metadata)
+        if metadata.get('settings', {}).get('compilationTarget') != {source: name}:
+            continue
+        result['compiler_versions'][name] = metadata.get('compiler', {})
+        artifacts[str(out)] = {k: hashlib.sha256(artifact[k]['object'].encode()).hexdigest()
+                               for k in ('bytecode', 'deployedBytecode')}
     result['production_artifacts'][name] = artifacts
 output = Path(sys.argv[1])
 output.parent.mkdir(parents=True, exist_ok=True)

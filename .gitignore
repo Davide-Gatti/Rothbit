@@ -37,7 +37,6 @@ npm-debug.log*
 /frontend/images/land.png
 /frontend/images/receive.png
 /frontend/images/send.png
-/frontend/images/tron.png
 
 # Sorgenti e test dei contratti pubblicati.
 /contracts/*
@@ -48,7 +47,6 @@ npm-debug.log*
 !/contracts/scripts/
 !/contracts/.gitignore
 !/contracts/README.md
-!/contracts/TRON.md
 !/contracts/evm-compiler.json
 !/contracts/foundry.lock
 !/contracts/foundry.toml
@@ -56,17 +54,11 @@ npm-debug.log*
 !/contracts/package-lock.json
 !/contracts/package.json
 !/contracts/remappings.txt
-!/contracts/tron-compilers.json
 !/contracts/verification/
 /contracts/verification/*
 !/contracts/verification/legacy/
 !/contracts/deployments/
 /contracts/deployments/*
-!/contracts/deployments/nile/
-/contracts/deployments/nile/*
-!/contracts/deployments/nile/artifacts/
-/contracts/deployments/nile/artifacts/*
-!/contracts/deployments/nile/artifacts/LiquidityPool.json
 !/contracts/deployments/ethereum/
 /contracts/deployments/ethereum/*
 !/contracts/deployments/ethereum/sepolia/

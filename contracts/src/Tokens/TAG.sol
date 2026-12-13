@@ -4,7 +4,7 @@ pragma solidity ^0.8.31;
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
-import {ITAG} from "../Interfaces/ITAG.sol";
+import {ITAG} from "./Interfaces/ITAG.sol";
 import {TokenFeeHistory} from "./TokenFeeHistory.sol";
 
 

@@ -27,17 +27,12 @@ e [la guida backend](README.md).
 Fonti ufficiali: [uso WDK MoonPay](https://docs.wdk.tether.io/sdk/fiat-modules/fiat-moonpay/usage/)
 e [trasferimenti WDK ERC-4337](https://docs.wdk.tether.io/sdk/wallet-modules/wallet-evm-erc-4337/guides/transfer-tokens/).
 
-## Implementazione e verifiche legacy: Bitcoin e TRON/GasFree
-
-> Tutte le sezioni seguenti documentano l’implementazione precedente e i controlli
-> storici, comprese versioni fissate, cataloghi TRON e verifiche sandbox.
-> Non provano disponibilità o funzionamento di USDT su Ethereum. I requisiti
-> di produzione GasFree sotto non sono quelli del nuovo percorso Ethereum.
+## Dipendenze MoonPay
 
 Il protocollo ufficiale `@tetherto/wdk-protocol-fiat-moonpay` è fissato a
 `1.0.0-beta.3`, verificata nel registro npm ufficiale Tether il 1 ottobre 2026.
 L'adattatore locale ricostruisce `signUrl` nel worklet e registra il protocollo
-fiat sugli account Bitcoin e GasFree TRON. Il Secret rimane nel server di firma.
+fiat per gli account compatibili. Il Secret rimane nel server di firma.
 `@tetherto/wdk-wallet` è fissato con override a `1.0.0-beta.17`, la versione
 usata anche dal core WDK e dai wallet. Una seconda copia beta.14 richiesta
 originariamente da MoonPay rende `FiatProtocol` incompatibile con il controllo
@@ -67,8 +62,7 @@ simulati; non dimostrano acquisto o vendita reali con MoonPay.
 
 Il catalogo interrogato con la chiave sandbox locale il 10 ottobre 2026 non
 include XAUT; USDT Ethereum dichiara `supportsTestMode: false`. L'integrazione
-non modifica tali disponibilità. Le indicazioni storiche sotto che descrivono
-XAUT come escluso dall'integrazione precedono questa implementazione.
+non modifica tali disponibilità.
 
 ## Test XAUT con MoonPayToken
 
@@ -104,12 +98,12 @@ KYC di prova e accredito allo smart account corrente.
 
 1. Registrarsi nel [MoonPay Dashboard](https://dashboard.moonpay.com/) e creare
    l'integrazione sandbox. Recuperare la publishable key `pk_test_…` e il Secret
-   sandbox MoonPay: sono credenziali separate da GasFree.
+   sandbox MoonPay.
 2. Eseguire `npm run moonpay:setup`. Il file `.env.moonpay` è escluso da Git,
    ha permessi 0600 e non viene sovrascritto. Inserire `MOONPAY_API_KEY` e
    `MOONPAY_API_SECRET` nell'editor locale; conservare il token generato.
    Non inviare Secret o parole di recupero in chat.
-3. Preparare anche il [proxy GasFree](README.md), poi avviare tutto con:
+3. Preparare anche il [proxy Ethereum](README.md), poi avviare tutto con:
 
    ```sh
    npm run android
@@ -118,12 +112,12 @@ KYC di prova e accredito allo smart account corrente.
    `npm start` avvia Metro con entrambi i backend; `npm run dev:services`
    prepara soltanto i servizi. I comandi riutilizzano i server attivi oppure
    li avviano, verificando autenticazione, chiave pubblica MoonPay, ambiente e
-   rete. I log locali sono `.expo/gasfree.log` e `.expo/moonpay.log`.
+   rete. I log locali sono `.expo/ethereum.log` e `.expo/moonpay.log`.
    Android riceve automaticamente `adb reverse` per entrambe le porte
    (8787 e 8788, salvo configurazione diversa).
 4. `.env.local` può contenere `EXPO_PUBLIC_WALLET_NETWORK=testnet`.
    Per endpoint locali, i comandi allineano automaticamente la configurazione
-   pubblica ai valori di `.env.gasfree` e `.env.moonpay`; il Secret rimane nel
+   pubblica ai valori di `.env.ethereum` e `.env.moonpay`; il Secret rimane nel
    processo backend. Non aggiungere Secret a variabili `EXPO_PUBLIC_*`.
    I server devono ascoltare su `127.0.0.1`; `10.0.2.2` viene normalizzato
    per utilizzare lo stesso collegamento Android.
@@ -144,23 +138,17 @@ La creazione genera 24 parole con WDK; salva il wallet solo dopo la conferma
 esplicita del backup. Le parole vengono cancellate dalla schermata quando
 l'app passa in background. Le operazioni restano sotto il controllo dell'utente.
 
-Il catalogo MoonPay determina BTC su Bitcoin e USDT su TRON: nessun ripiego su
-altre reti. Il catalogo sandbox attuale consente BTC testnet; USDT su TRON non supporta
-la modalità test e mostra «Non disponibile in sandbox». Non viene simulato.
-Il completamento del pagamento di prova dipende dal servizio MoonPay,
-separatamente dal preventivo e dall’apertura del checkout.
-Asset sospesi, non abilitati in test mode, ambigui o non disponibili
-restano disabilitati. Per USDT, il contratto e i decimali devono coincidere con
-il catalogo del servizio GasFree configurato. MoonPay può non offrire un token
-compatibile con Nile: in tal caso USDT rimane indisponibile. Nessun indirizzo
-viene inventato e nessun token viene ricevuto sulla rete sbagliata. XAUT mostra
-«Non disponibile».
+Il catalogo MoonPay determina la disponibilità degli asset nell’ambiente
+configurato. Asset sospesi, ambigui, indisponibili o privi di supporto alla
+modalità test restano disabilitati. Per i requisiti di rete e token vedere
+l’introduzione e la sezione XAUT su Ethereum. Il completamento del pagamento
+di prova dipende dal servizio MoonPay.
 
 Il controllo attende l’account Bitcoin WDK, riparte dopo lo sblocco o il
 cambio wallet e ignora risposte del wallet precedente. Gli errori di servizio
 mostrano un messaggio con «Riprova», senza dichiarare tutti gli asset esclusi.
 `getAvailability()` mantiene `assets` e aggiunge `reasons` per ogni asset:
-`sandbox`, `unsupported`, `suspended`, `ambiguous`, `gasfree` oppure `null`.
+`sandbox`, `unsupported`, `suspended`, `ambiguous`, `ethereum` oppure `null`.
 
 Gli importi passano come bigint/stringhe intere. Il minimo applicativo è 20 EUR;
 si verificano anche i limiti fiat MoonPay e quelli crypto sul preventivo.
@@ -168,7 +156,7 @@ Il limite fiat letto dal catalogo viene mostrato prima della richiesta:
 «Mostra preventivo» resta disabilitato per importi fuori intervallo, con una
 motivazione leggibile. I messaggi di errore JSON del bridge WDK vengono
 normalizzati senza mostrare dati tecnici o credenziali.
-Il preventivo mostra importo, commissioni, totale previsto e indirizzo Bitcoin/GasFree
+Il preventivo mostra importo, commissioni, totale previsto e indirizzo Bitcoin o Ethereum
 reale. Scade secondo MoonPay (60 secondi in assenza di una scadenza esplicita)
 e viene invalidato al cambio di importo, asset, wallet, account, rete o blocco.
 L'importo definitivo viene confermato nel checkout.
@@ -264,8 +252,8 @@ inserisce la quantità di crypto; il preventivo mostra il ricavo stimato e le
 commissioni MoonPay. Disponibilità, precisione, minimi e massimi provengono
 dal catalogo di vendita (`isSellSupported`, `minSellAmount`, `maxSellAmount`),
 separatamente dall’acquisto. Il catalogo sandbox verificato il 5 ottobre 2026
-consente BTC Bitcoin testnet con precisione di 5 decimali; USDT su TRON è
-vendibile ma escluso dalla sandbox. XAUT resta fuori dall’integrazione.
+consentiva BTC su Bitcoin testnet con precisione di 5 decimali. Per USDT e
+XAUT verificare il catalogo Ethereum per l’ambiente configurato.
 
 L’URL di vendita è generato da WDK con il wallet reale come indirizzo di
 rimborso, importo bloccato, euro e un identificativo univoco per la vendita.
@@ -325,10 +313,9 @@ scadute o modificate e cambio dell’ordine prima dell’invio.
 
 L’utente conferma destinatario completo, quantità e commissione massima.
 BTC viene firmato localmente con WDK; prima del broadcast si controllano la
-commissione effettiva e l’output destinato a MoonPay. USDT usa `transfer()`
-GasFree sul contratto verificato, con `transferMaxFee` per operazione. Il saldo
-deve coprire quantità e commissioni. Non viene eseguito alcun invio alla sola
-apertura del checkout o alla ricezione dell’evento SDK.
+commissione effettiva e l’output destinato a MoonPay. Per USDT e XAUT,
+la conferma usa il flusso Ethereum descritto sopra. L’invio richiede
+l’approvazione sul dispositivo.
 
 Il worklet e un registro MMKV locale impediscono un secondo deposito per lo
 stesso ordine. Il registro salva solo identificativi ed esiti, mai chiavi o
@@ -347,7 +334,7 @@ il flusso non riprende né ritenta automaticamente un deposito.
 
 La verifica locale comprende typecheck, test di firma, disponibilità,
 precisione, ordini scaduti/incompatibili, saldo, commissioni, output BTC,
-trasferimenti GasFree, blocco wallet e protezione persistente dai doppi invii.
+blocco wallet e protezione persistente dai doppi invii.
 Un preventivo di vendita BTC è stato verificato contro l’API sandbox reale
 tramite WDK. Il checkout firmato è stato aperto nel browser di verifica:
 `POST /v3/verify_widget_signature` restituisce HTTP 200 e `success: true`,
@@ -358,7 +345,6 @@ WDK simulati, non da un pagamento completo nel servizio sandbox.
 
 Fonti: [vendita WDK](https://docs.wdk.tether.io/sdk/fiat-modules/fiat-moonpay/guides/buy-and-sell/),
 [invio BTC WDK](https://docs.wdk.tether.io/sdk/wallet-modules/wallet-btc/guides/send-transactions/),
-[limiti GasFree](https://docs.wdk.tether.io/sdk/wallet-modules/wallet-tron-gasfree/guides/send-transactions/),
 [parametri off-ramp](https://dev.moonpay.com/widget/off-ramp/customization/parameters),
 [eventi SDK](https://dev.moonpay.com/widget/off-ramp/integration-methods/sdks/events),
 [dati deposito](https://dev.moonpay.com/widget/on-ramp/integration-methods/sdks/event-properties),
@@ -367,7 +353,7 @@ Fonti: [vendita WDK](https://docs.wdk.tether.io/sdk/fiat-modules/fiat-moonpay/gu
 ## Verifica e produzione
 
 `npm run check` esegue typecheck e test, inclusi precisione, rete, contratto
-GasFree, indirizzo reale, limiti, wallet bloccato, cambio account, firma HMAC,
+del token, indirizzo reale, limiti, wallet bloccato, cambio account, firma HMAC,
 autenticazione, richieste eccessive e parametri non consentiti.
 `npm run bundle:wdk` rigenera il worklet per Android arm64 e x86_64.
 
@@ -377,7 +363,7 @@ annullamento, ritorno, nuovo sblocco e lettura del saldo. Verificare anche error
 di rete e pressioni ripetute. Nessun acquisto reale fa parte delle verifiche.
 
 La produzione richiede scelta esplicita `production`, chiave `pk_live_…`,
-Secret live, wallet mainnet e provider GasFree mainnet. Il server fornito ascolta
+Secret live e wallet mainnet. Il server fornito ascolta
 solo su loopback. Un deployment pubblico richiede HTTPS, autenticazione utente,
 sessioni revocabili, limiti per utente e verifica del destinatario rispetto
 all'account autenticato. Il token condiviso locale non è autenticazione utente

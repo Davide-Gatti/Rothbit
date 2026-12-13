@@ -1,31 +1,24 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.31;
 
-import {LiquidityPool} from "../../verification/legacy/liquidityPool.sol";
+import {ConversionPool} from "../../src/ConversionPool.sol";
 import {TransparentUpgradeableProxy} from "@openzeppelin/contracts/proxy/transparent/TransparentUpgradeableProxy.sol";
 import {ProxyAdmin} from "@openzeppelin/contracts/proxy/transparent/ProxyAdmin.sol";
 import {Vm} from "forge-std/Vm.sol";
 
 
-/// @dev Stessa inizializzazione atomica dello script di distribuzione.
-function deployPool(address usdt, address tag, address owner) returns(LiquidityPool) {
+function deployConversionPool(address tag, address owner, string memory category) returns(ConversionPool) {
 
-    return deployPool(new LiquidityPool(), usdt, tag, owner);
+    return deployConversionPool(new ConversionPool(), tag, owner, category);
 }
 
 
-function deployPool(LiquidityPool implementation, address usdt, address tag, address owner) returns(LiquidityPool) {
+function deployConversionPool(ConversionPool implementation, address tag, address owner, string memory category) returns(ConversionPool) {
 
-    return deployPool(implementation, usdt, tag, owner, "ITA03A");
-}
-
-
-function deployPool(LiquidityPool implementation, address usdt, address tag, address owner, string memory tagCode) returns(LiquidityPool) {
-
-    return LiquidityPool(address(new TransparentUpgradeableProxy(
+    return ConversionPool(address(new TransparentUpgradeableProxy(
         address(implementation),
         owner,
-        abi.encodeCall(LiquidityPool.initialize, (usdt, tag, owner, tagCode))
+        abi.encodeCall(ConversionPool.initialize, (tag, owner, category))
     )));
 }
 

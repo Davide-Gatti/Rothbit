@@ -5,7 +5,7 @@ import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IER
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
-import {ITAG} from "../Interfaces/ITAG.sol";
+import {ITAG} from "../Tokens/Interfaces/ITAG.sol";
 import {LendingAccounting} from "./LendingAccounting.sol";
 
 

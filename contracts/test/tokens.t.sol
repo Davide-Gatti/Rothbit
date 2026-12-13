@@ -3,13 +3,14 @@ pragma solidity ^0.8.31;
 
 import {IPropertyMintCall} from "./helpers/PropertyMintCall.sol";
 
-import {deployPool} from "./helpers/PoolProxy.sol";
+import {deployConversionPool} from "./helpers/PoolProxy.sol";
 
 import {Test} from "forge-std/Test.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 import {Property} from "../src/Tokens/Property.sol";
 import {TAG} from "../src/Tokens/TAG.sol";
-import {LiquidityPool} from "../verification/legacy/liquidityPool.sol";
+import {ConversionPool} from "../src/ConversionPool.sol";
 
 
 import {BackedTAG} from "./helpers/BackedTAG.sol";
@@ -18,7 +19,7 @@ contract TokensTest is Test, BackedTAG {
 
     Property property;
     TAG tag;
-    LiquidityPool pool;
+    ConversionPool pool;
     address user = address(0x1234);
     uint constant UNIT = 10**6;
 
@@ -26,9 +27,14 @@ contract TokensTest is Test, BackedTAG {
 
         property = new Property("Property", "PROP", "ITA03A", address(this), address(this), 210_000_000 * UNIT);
         tag = new TAG(address(this), "ITA03A");
-        pool = deployPool(address(new Property("Quote", "QUOTE", "ITA03A", address(this), address(this), 21_000_000 * UNIT)), address(tag), address(this));
+        pool = deployConversionPool(address(tag), address(this), "ITA03A");
         tag.setPool(address(pool));
-        fundTAG(tag, pool, 50_000 * UNIT, 100_000 * UNIT, address(this));
+        Property backing = new Property("Backing", "BACK", "ITA03A", address(this), address(this), 21_000_000 * UNIT);
+        pool.addAllowedProperty(address(backing));
+        backing.setPool(address(pool));
+        backing.approve(address(pool), 50_000 * UNIT);
+        pool.propertyToTAG(address(backing), 50_000 * UNIT, 50_000 * UNIT);
+        revalueProperty(pool, backing, 42_000_000 * UNIT);
         pool.addAllowedProperty(address(property));
         property.setPool(address(pool));
     }
@@ -208,43 +214,16 @@ contract TokensTest is Test, BackedTAG {
     }
 
 
-    function test_realTokenConversions() public {
-
-        property.approve(address(pool), 100 * UNIT);
-        pool.propertyToTAG(address(property), 100 * UNIT);
-
-        assertEq(tag.balanceOf(address(this)), 50_499 * UNIT);
-        assertEq(tag.totalSupply(), 50_500 * UNIT);
-        assertEq(tag.getValue(), 101_000 * UNIT);
-        assertEq(pool.reserveTAG(), UNIT);
-        assertEq(pool.depositedProperties(address(property)), 100 * UNIT);
-
-        // L'allowance copre soltanto la fee; il burn non la consuma.
-        tag.approve(address(pool), UNIT);
-        pool.TAGtoProperty(address(property), 500 * UNIT, 99_800_000);
-
-        assertEq(tag.balanceOf(address(this)), 49_999 * UNIT);
-        assertEq(tag.totalSupply(), 50_001 * UNIT);
-        assertEq(tag.getValue(), 100_002 * UNIT);
-        assertEq(tag.allowance(address(this), address(pool)), 0);
-        assertEq(pool.reserveTAG(), 2 * UNIT);
-        assertEq(property.balanceOf(address(pool)), 200_000);
-        assertEq(pool.depositedProperties(address(property)), 200_000);
-    }
-
-
     function test_conversionRollbackAndRounding() public {
 
         property.approve(address(pool), 100 * UNIT);
-        pool.propertyToTAG(address(property), 100 * UNIT);
-        tag.approve(address(pool), UNIT);
+        pool.propertyToTAG(address(property), 100 * UNIT, 0);
 
         vm.expectRevert("Insufficient output amount");
-        pool.TAGtoProperty(address(property), 500 * UNIT, 100 * UNIT);
+        pool.TAGtoProperty(address(property), 500 * UNIT, 100 * UNIT + 1);
         vm.expectRevert("Insufficient deposited property");
         pool.TAGtoProperty(address(property), 1000 * UNIT, 0);
 
-        assertEq(pool.reserveTAG(), UNIT);
         assertEq(tag.totalSupply(), 50_500 * UNIT);
         assertEq(tag.getValue(), 101_000 * UNIT);
         assertEq(property.balanceOf(address(pool)), 100 * UNIT);
@@ -258,23 +237,21 @@ contract TokensTest is Test, BackedTAG {
     }
 
 
-    function test_failedBurnRollsBackFeeAndAccounting() public {
+    function test_failedBurnRollsBackCollateralAccounting() public {
 
         property.approve(address(pool), 100 * UNIT);
-        pool.propertyToTAG(address(property), 100 * UNIT);
+        pool.propertyToTAG(address(property), 100 * UNIT, 0);
         tag.transfer(user, UNIT);
         vm.startPrank(user);
-        tag.approve(address(pool), UNIT);
-        vm.expectRevert();
+        vm.expectRevert(abi.encodeWithSelector(IERC20Errors.ERC20InsufficientBalance.selector, user, UNIT, 500 * UNIT));
         pool.TAGtoProperty(address(property), 500 * UNIT, 0);
         vm.stopPrank();
 
         assertEq(tag.balanceOf(user), UNIT);
-        assertEq(tag.allowance(user, address(pool)), UNIT);
-        assertEq(pool.reserveTAG(), UNIT);
-        assertEq(tag.balanceOf(address(pool)), UNIT);
+        assertEq(tag.balanceOf(address(pool)), 0);
         assertEq(tag.totalSupply(), 50_500 * UNIT);
         assertEq(tag.getValue(), 101_000 * UNIT);
         assertEq(pool.depositedProperties(address(property)), 100 * UNIT);
+        assertEq(property.balanceOf(address(pool)), 100 * UNIT);
     }
 }

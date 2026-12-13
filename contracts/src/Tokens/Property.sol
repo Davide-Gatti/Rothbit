@@ -4,14 +4,20 @@ pragma solidity ^0.8.31;
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
-import {IPROP} from "../Interfaces/IPROP.sol";
+import {IPROP} from "./Interfaces/IPROP.sol";
 import {TokenFeeHistory} from "./TokenFeeHistory.sol";
 
 
 
 
 
+interface IPropertyCustody {
+    function property() external view returns(address);
+    function dao() external view returns(address);
+}
+
 interface IPropertyPool {
+    function onPropertyBurn(uint previousSupply) external;
     function allowedProperties(address property) external view returns(bool);
     function poolTAG() external view returns(string memory);
 }
@@ -65,6 +71,8 @@ contract Property is TokenFeeHistory, Ownable2Step, IPROP {
     address public override pool;
 
     event ValueUpdated(uint previousValue, uint newValue);
+    address public custody;
+    event CustodySet(address indexed custody);
     event PoolSet(address indexed pool);
 
 
@@ -151,5 +159,25 @@ contract Property is TokenFeeHistory, Ownable2Step, IPROP {
         pool = _pool;
 
         emit PoolSet(_pool);
+    }
+
+
+    function setCustody(address _custody) external onlyOwner {
+
+        require(custody == address(0) && pool != address(0), "Custody unavailable");
+        require(IPropertyCustody(_custody).property() == address(this), "Wrong Property");
+        require(IPropertyCustody(_custody).dao().code.length != 0, "Missing DAO");
+        custody = _custody;
+        emit CustodySet(_custody);
+    }
+
+
+    /// @notice La sola custodia elimina la quota base dal proprio saldo.
+    function burnExpiredBase() external {
+
+        require(msg.sender == custody, "Only custody");
+        uint previousSupply = totalSupply();
+        _burn(msg.sender, (previousSupply + 3) / 4);
+        IPropertyPool(pool).onPropertyBurn(previousSupply);
     }
 }
