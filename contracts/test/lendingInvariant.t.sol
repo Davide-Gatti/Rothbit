@@ -46,7 +46,19 @@ contract LendingInvariantTest is LendingFormalFixture {
 
         if (action == 0) {
 
-            vm.warp(block.timestamp + uint(seed) % 4 days);
+            uint from = vm.getBlockTimestamp();
+            uint elapsed = uint(seed) % 4 days;
+            uint cash = pool.getReserve(address(tag)).cash;
+            vm.warp(from + elapsed);
+            uint credited;
+            for (uint i; i < users.length; i++) {
+
+                (uint liquid, uint until) = pool.feeBalanceAt(users[i], from);
+                (uint current,) = pool.feeBalanceAt(users[i], from + elapsed);
+                assert(until > from + elapsed && liquid == current);
+                credited += liquid;
+            }
+            assert(credited <= cash);
             return;
         }
         if (action == 1) {

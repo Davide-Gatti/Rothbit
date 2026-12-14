@@ -141,6 +141,40 @@ contract LendingTest is RealTokens {
         vm.stopPrank();
     }
 
+    function testFeeHistoryWithRedepositAndRepayment() public {
+
+        uint start = vm.getBlockTimestamp();
+        open(true);
+        vm.prank(bob);
+        tag.transfer(carol, 400e6);
+        vm.startPrank(carol);
+        tag.approve(address(lending), 400e6);
+        lending.lend(address(tag), 400e6);
+        vm.stopPrank();
+        vm.warp(start + 1 days);
+        vm.prank(bob);
+        lending.repay(address(tag), 200e6);
+        vm.warp(start + 2 days);
+        vm.prank(alice);
+        lending.withdraw(address(tag), 100e6);
+        vm.warp(start + 3 days);
+
+        (uint first,) = lending.feeBalanceAt(alice, start);
+        assertEq(first, uint(1000e6) * 1000 / 1400);
+        for (uint day; day < 3; day++) {
+
+            uint from = start + day * 1 days;
+            uint cash = day == 0 ? 1000e6 : day == 1 ? 1200e6 : 1100e6;
+            (uint a, uint nextA) = lending.feeBalanceAt(alice, from);
+            (uint b, uint nextB) = lending.feeBalanceAt(carol, from);
+            assertEq(nextA, day == 2 ? type(uint).max : from + 1 days);
+            assertEq(nextB, nextA);
+            assertLe(a + b, cash);
+            assertApproxEqAbs(a + b, cash, 2);
+        }
+    }
+
+
     function testLiquidationTransfersShares() public {
         open(false);
         vm.warp(block.timestamp + 365 days);
@@ -150,6 +184,15 @@ contract LendingTest is RealTokens {
         vm.prank(alice);
         lending.liquidate(bob, address(quote), address(tag), 100e6, 1);
         assertEq(lending.depositBalance(alice, address(tag)), 210e6);
+        uint at = vm.getBlockTimestamp();
+        vm.warp(at + 1 days);
+        (uint before, uint change) = lending.feeBalanceAt(alice, at - 1 days);
+        (uint received,) = lending.feeBalanceAt(alice, at);
+        (uint remaining,) = lending.feeBalanceAt(bob, at);
+        assertEq(before, 0);
+        assertEq(change, at);
+        assertEq(received, 210e6);
+        assertEq(remaining, 790e6);
         assertLt(lending.debtBalance(bob, address(quote)), 400e6);
     }
 

@@ -14,7 +14,7 @@ I contratti gestiscono l’emissione delle quote immobiliari, la conversione in 
 
 | Token | Deploy ed emissione | Permessi dopo il deploy |
 | --- | --- | --- |
-| [`Property`](src/Tokens/Property.sol) | `Property(name, symbol, category, owner, recipient, value)`. Il costruttore emette tutte le 21.000.000 quote a `recipient`. `value` è il valore totale iniziale, positivo, espresso in USD a 6 decimali. | L’owner collega la pool. La pool collegata può aggiornare il valore. Solo la custodia collegata può bruciare la base scaduta. |
+| [`Property`](src/Tokens/Property.sol) | `Property(name, symbol, category, owner, recipient, value)`. Il costruttore emette tutte le 21.000.000 quote a `recipient`. `value` è il valore totale iniziale, positivo, espresso in USD a 6 decimali. | L’owner collega la pool. La pool collegata può aggiornare il valore. Alla scadenza senza successione la custodia può bruciare il saldo libero dell’ex Beneficiario registrato dalla Governance. |
 | [`TAG`](src/Tokens/TAG.sol) | `TAG(owner, category)`. Il codice categoria è anche il simbolo ERC-20. La supply iniziale è zero. | L’owner collega la pool. Solo la pool collegata può emettere, bruciare e aggiornare il valore totale del TAG. La bruciatura dalla pool agisce sul saldo indicato senza consumare un’allowance. |
 
 Entrambi sono ERC-20 a 6 decimali e si distribuiscono direttamente tramite costruttore. Un token intero corrisponde a `1_000_000` unità minime. L’ownership dei token si trasferisce in due passaggi con `transferOwnership` e `acceptOwnership`.
@@ -23,9 +23,9 @@ Il codice categoria è obbligatorio e definitivo. Il confronto distingue maiusco
 
 L’owner di `ConversionPool` chiama `updatePropertyValue(property, value)` per rivalutare una Property autorizzata. La prima modifica può avvenire dopo 365 giorni dal deploy. Le successive richiedono 365 giorni dall’ultima modifica. Il nuovo valore deve essere positivo e compreso fra la metà del precedente, arrotondata per eccesso, e il suo doppio. La pool aggiorna anche il valore del collaterale registrato per TAG.
 
-### Storico usato da commissioni e DAO
+### Storico per il calcolo delle commissioni
 
-[`TokenFeeHistory`](src/Tokens/TokenFeeHistory.sol) registra le variazioni di saldo, valore totale e supply. `balanceIntegral(wallet, from, to)` restituisce l’integrale del saldo nel tempo. `feeTermsBefore(timestamp)` legge valore e supply registrati strettamente prima del timestamp. `PropertyFees` usa questi dati per le medie delle commissioni. Per il voto, `PropertyDAO` verifica lo storage ERC-20 di Property al blocco della consultazione e somma i depositi attribuiti allo stesso wallet da `PropertyFees` a quel blocco.
+[`TokenFeeHistory`](src/Tokens/TokenFeeHistory.sol) salva solo i checkpoint di saldo, valore totale e supply. `PropertyFees` legge `feeTermsAt(wallet, timestamp)` per conoscere le condizioni valide dal secondo indicato fino alla prossima variazione. Più movimenti nello stesso secondo lasciano valido solo l’ultimo dato. Il lending registra la liquidità per quota e le quote di ciascun depositante. `feeBalanceAt` restituisce il saldo liquido al secondo richiesto e il prossimo checkpoint rilevante. Ogni checkpoint occupa due slot, uno per il timestamp e uno per la liquidità per quota o per le quote del depositante.
 
 ## Conversione Property ↔ TAG
 
@@ -82,95 +82,151 @@ Il debito residuo privo di garanzie recuperabili diventa deficit della riserva, 
 
 ## Commissioni e custodia
 
-[`PropertyFees`](src/PropertyFees.sol) si collega al token `Property` dell'immobile. Collegare prima la Property e il TAG alla loro pool, poi distribuire l'implementazione di `PropertyFees` e un `TransparentUpgradeableProxy`. Passare al costruttore del proxy la chiamata a `initialize(property, usdt, treasury, minimumExtra, owner)` con l'USDT a sei decimali della rete e il minimo aggiuntivo in unità di Property. Il contratto ricava il TAG dalla pool della Property e verifica il collegamento e la corrispondenza esatta del codice categoria.
+[`PropertyFees`](src/PropertyFees.sol) si collega al token `Property` dell'immobile. Collegare prima la Property e il TAG alla loro pool, poi distribuire l'implementazione di `PropertyFees` e un `TransparentUpgradeableProxy`. Passare al costruttore del proxy la chiamata a `initialize(property, usdt, treasury, owner)` con l'USDT a sei decimali della rete. Il contratto ricava il TAG dalla pool della Property e verifica il collegamento e la corrispondenza esatta del codice categoria.
 
-Distribuire l'implementazione `PropertyDAO` e il suo `TransparentUpgradeableProxy`. Passare al costruttore del proxy DAO il proprietario del suo `ProxyAdmin` e la chiamata codificata a `PropertyDAO.initialize(property, deedHash, deedReference, feesProxy, designationRegistrar)`. Il proprietario della custodia chiama `setDAO` su `feesProxy` passando l'indirizzo del proxy DAO. Per approvazioni ERC-20 e depositi usare `feesProxy`. Per votazioni, firme e mandati usare il proxy DAO. I due proxy hanno ciascuno il proprio `ProxyAdmin`. Verificare su Sepolia con USDT di test.
+Distribuire l'implementazione `Governance` e il suo `TransparentUpgradeableProxy`. Passare al costruttore del proxy Governance il proprietario del suo `ProxyAdmin` e la chiamata codificata a `Governance.initialize(property, deedHash, deedReference, feesProxy, designationRegistrar)`. Il proprietario della custodia chiama `setGovernance` su `feesProxy` passando l'indirizzo del proxy Governance. Per approvazioni ERC-20 e depositi usare `feesProxy`. Per firme e mandati usare il proxy Governance. I due proxy hanno ciascuno il proprio `ProxyAdmin`. Verificare su Sepolia con USDT di test.
 
-Il Beneficiario approva `PropertyFees` e chiama `deposit` per versare almeno il 25% della supply corrente più il minimo aggiuntivo. La DAO verifica il deposito all'insediamento. I trasferimenti ERC-20 diretti al contratto restano fuori dalla contabilità della custodia. Per il voto fornire la prova del saldo del wallet al blocco della consultazione, anche se il saldo è zero. La DAO somma la custodia attribuita a quel wallet allo stesso blocco.
+### Registro dei beneficiari e collegamento del lending
 
-La commissione annua è il 6% del valore dell'immobile rimasto dopo aver sottratto il valore dei token del Beneficiario, con un minimo di zero. Per lo sconto contano la Property dell'immobile e il TAG della sua pool, sia nel wallet sia in custodia. Il contratto registra quanto tempo è stato mantenuto ogni saldo e calcola la media dei 30 giorni precedenti. Il primo periodo decorre dall'insediamento e usa la media dei 30 giorni che lo precedono. Il saldo antecedente al deploy del token vale zero. Ogni periodo successivo usa la media del periodo appena concluso e le valutazioni e supply registrate prima della chiusura. La media usata per lo sconto è al massimo la supply di riferimento. Le valutazioni delle commissioni sono limitate all'intervallo contabile `uint128`.
+1. Distribuire un solo [`BeneficiaryRegistry`](src/BeneficiaryRegistry.sol) per la piattaforma sulla rete selezionata. Il proprietario di ogni `ConversionPool` chiama una volta `setBeneficiaryRegistry(registry)` con lo stesso indirizzo verificato. Registri indipendenti non condividono il vincolo.
+2. Dopo `fees.setGovernance(governance)` collegare `property.setCustody(fees)`. Il proprietario del registro verifica la Property e chiama `registry.register(property)`. La registrazione collega automaticamente la custodia. Senza registrazione non si può avviare un mandato.
+3. Per abilitare lo sconto sul lending, il proprietario del registro verifica il proxy e chiama una volta `registry.linkLending(tag, lendingPool)` per ogni TAG. Il contratto verifica il token e inizializza lo storico della liquidità. Il collegamento è definitivo. La lettura dello storico deve restare disponibile anche dopo eventuali upgrade della LendingPool. La fixture Sepolia della Governance crea un registro isolato di test e non distribuisce il lending.
 
-Chiunque può chiamare `refreshTerms`. La tariffa decorre dal confine del periodo, indipendentemente dal momento della chiamata. Le operazioni ordinarie coprono fino a 184 periodi, sufficienti per 15 anni. Per ridurre il gas delle singole transazioni, `refreshTerms` procede in gruppi di 24.
+Un indirizzo può avere un solo mandato attivo, anche durante la tolleranza e la liquidabilità, per codice categoria. Il confronto usa `keccak256(bytes(codice))`, anche tra pool e TAG distinti. La designazione non prenota l'indirizzo. Il controllo avviene all'insediamento, al subentro, al trasferimento e alla successione. Il rinnovo estende il vincolo. Dimissioni, trasferimento e scadenza liberano l'indirizzo precedente. La scadenza è efficace anche durante l'attesa del successore. Per consultare il vincolo usare `registry.activeCustody(hashCodice, wallet)`. Il registro associa indirizzi pubblici e custodie senza raccogliere identità o collegare wallet diversi.
 
-La custodia richiede versioni di Property e TAG che registrano lo storico on-chain. Usare implementazioni di `PropertyDAO` e `PropertyFees` compatibili con la chiusura del mandato nella stessa transazione.
+Prima di migrare verificare tutte le dipendenze. I token Property e TAG sono distribuiti direttamente. Le versioni prive di `feeTermsAt` richiedono nuovi contratti e un piano di migrazione delle posizioni. Il solo aggiornamento dei proxy lascerebbe la custodia senza lo storico necessario. Servono anche un registro e un lending compatibili con `feeBalanceAt`. Non applicare la nuova tariffa retroattivamente a intervalli già maturati con il vecchio modello. Prima di attivare i mandati verificare che non siano in conflitto e che tutte le Property usino il registro comune.
 
-La garanzia usa la Property dell'immobile e il TAG della pool collegata. Il Beneficiario può approvare il TAG e chiamare `depositTAG`. Il debito blocca prima i TAG valorizzati, poi la quota aggiuntiva in Property e infine la quota base. Il mandato risulta sospeso quando i TAG e la quota aggiuntiva in Property hanno esaurito la copertura. `position` mostra il saldo TAG depositato, bloccato e ritirabile. Durante il mandato `withdrawTAG` richiede il saldo integrale. Dopo la cessazione si può ritirare subito la parte libera e, una volta saldato il debito, quella bloccata.
+### Calcolo delle commissioni
 
-`position` mostra il debito maturato, le due quote e l'importo ritirabile. Il cambio contabile è di 1 USDT per USD. `pay` accetta pagamenti parziali entro il massimo USDT approvato. Il blocco per debito e l'eventuale sospensione si azzerano al saldo integrale. La DAO chiude il mandato nella stessa transazione e la commissione matura al massimo fino alla scadenza effettiva. Il wallet usa `withdraw` per ritirare i Property liberi e, dopo il saldo integrale, quelli bloccati.
+Solo l’owner di `PropertyFees` può chiamare `setTreasury(nuovoIndirizzo)` sul proxy. Il contratto rifiuta l’indirizzo zero e quello del proxy stesso. L’evento `TreasuryChanged` registra il destinatario precedente e quello nuovo. La nuova tesoreria riceve tutti i pagamenti successivi, anche per debiti già maturati. Gli USDT già versati restano alla tesoreria precedente.
 
-`statusAt` restituisce lo stato on-chain durante il mandato, anche se la soglia è stata raggiunta tra due transazioni. L'evento di sospensione può apparire alla prima operazione successiva e contiene il timestamp della soglia. Per un periodo senza mandato, un immobile diverso o una data futura lo stato è `Unknown`.
+Il Beneficiario approva `PropertyFees` e chiama `deposit` per versare il 10% della supply corrente, arrotondato per eccesso all'unità minima di Property. Il deposito può essere frazionato fino a questa soglia. Durante il mandato sono esclusi ulteriori depositi e ritiri. Se al subentro il destinatario ha depositi propri o la supply è diminuita, la custodia restituisce al wallet ogni eccedenza rispetto al 10%. La Governance verifica il deposito all'insediamento. I trasferimenti ERC-20 diretti al contratto restano fuori dalla contabilità della custodia.
+
+La commissione matura al secondo dall'insediamento alla chiusura del mandato. Il tasso è il 6% annuo sulla parte del valore dell'immobile rimasta scoperta, con un anno di 365 giorni. Si sottrae il valore dei Property dell'immobile detenuti nel wallet e in custodia e dei TAG collegati detenuti nel wallet, oltre alla liquidità attribuita dal lending. Le valutazioni sono limitate a `uint128.max`. Il minimo di zero si applica separatamente a ogni intervallo. Un saldo in eccesso non genera crediti per il futuro.
+
+Ogni variazione di saldo, valore, supply o liquidità rilevante divide il calcolo in due tratti. Se il Beneficiario riceve TAG il giorno 10 e li cede il giorno 12, lo sconto vale per il tempo compreso fra le due operazioni. Nessun saldo precedente al mandato entra nel calcolo. Una rivalutazione cambia la tariffa e la copertura da quell'istante, conservando il debito maturato.
+
+Dal collegamento del lending, `feeBalanceAt` attribuisce al depositante `quote utente × cash TAG / quote totali`, con risultato zero senza quote. [`LendingFeeHistory`](src/Lending/LendingPool.sol) registra la liquidità per quota con precisione `1e24` e arrotonda per difetto anche la quota individuale in unità minime. La liquidità riconosciuta si ferma a `uint128.max` unità minime. Le quote della pool, le donazioni dirette e gli interessi ancora da incassare non generano sconti aggiuntivi.
+
+Con 1.000 TAG depositati e 400 prestati rimangono al massimo 600 TAG da attribuire ai depositanti. I 400 trasferiti contano dove sono detenuti. Il debito non viene sottratto una seconda volta. Il lending non copre gli arretrati e non cambia i requisiti di deposito.
+
+Il costo dipende dal numero di variazioni da ricostruire. Anche più anni senza variazioni richiedono un solo intervallo. Le operazioni che aggiornano il debito del mandato contabilizzano fino a 64 intervalli per transazione. Depositi, ritiri e pagamenti di altri wallet sono indipendenti da questo aggiornamento. Se il limite viene superato, chiunque può chiamare `refreshTerms()` più volte. Ogni chiamata salva i progressi e restituisce `true` quando raggiunge il presente o la scadenza. Con uno storico molto attivo conviene avanzare prima di leggere `position` o `mandateStatus`, che ricostruiscono tutte le variazioni mancanti in una sola lettura. Non esiste una scadenza mensile.
+
+### Garanzia e liquidazione del mandato
+
+La garanzia comprende solo i Property depositati. I TAG danno diritto allo sconto sulle commissioni. `position(wallet)` mostra il debito maturato, i Property vincolati e quelli ritirabili. Durante il mandato mostra anche il prezzo di subentro `collateralUSDT`, la copertura residua `remainingUSDT` e la prima data di liquidazione `liquidatableAt` (zero finché la garanzia copre il debito). Il cambio contabile è di 1 USDT per USD. Gli importi USDT hanno sei decimali e sono arrotondati per eccesso singolarmente. La soglia usa la precisione interna del debito.
+
+1. In `Active`, il Beneficiario può pagare anche solo una parte del debito con `pay(maxUSDT)`. La copertura residua aumenta dell'importo pagato.
+2. Quando il debito raggiunge il valore corrente del deposito, anche per svalutazione, parte `GracePeriod`. Il Beneficiario ha 30 giorni di tolleranza. Le commissioni continuano a maturare. Da quel momento, durante il mandato, solo il saldo integrale chiude la procedura e consente di dimettersi. Un successivo aumento del valore può aumentare il prezzo di subentro senza cancellare la scadenza.
+3. Dal primo secondo successivo ai 30 giorni lo stato è `Liquidatable`. Fino alla scadenza del mandato, il primo tra saldo integrale e subentro completato determina l'esito. In assenza di subentro restano valide le normali regole di scadenza e successione.
+
+Per acquisire il mandato, un altro wallet idoneo senza arretrati presso questa custodia approva `PropertyFees` per gli USDT e chiama `Governance.liquidateMandate(mandateId, maxUSDT, deedHash, auth)`. Il prezzo è il valore corrente dell'intero deposito. Se supera il massimo autorizzato, la transazione fallisce. La tesoreria incassa gli USDT e la custodia riassegna i Property senza burn. L'eventuale debito eccedente resta al precedente Beneficiario. Il nuovo mandatario parte con debito zero, senza successore e con una durata di cinque anni civili entro il termine della destinazione. Gli eventi `CollateralReassigned`, `MandateEnded` e `MandateStarted` documentano il passaggio.
+
+Per lo stato corrente leggere `Governance.mandateStatus()`. Per lo storico usare gli eventi di mandato insieme agli eventi della custodia. `GraceStarted` registra la decorrenza effettiva e la scadenza alla prima contabilizzazione utile, anche se la soglia è stata superata giorni prima. `GraceInherited` indica la scadenza ereditata dal successore. La liquidabilità decorre dalla scadenza indicata se il mandato è ancora in corso e non è intervenuto un saldo integrale (`Resumed`). Il passaggio del tempo da solo non emette eventi. Lo storico dei saldi e delle valutazioni resta disponibile per il calcolo delle commissioni.
 
 ## Governance dell’immobile
 
-[`AbstractDAO`](src/DAO/AbstractDAO.sol) contiene le regole comuni. [`PropertyDAO`](src/DAO/PropertyDAO.sol) è l’implementazione concreta e integra il deposito in custodia con i requisiti del Beneficiario e con il peso dei voti. Per inizializzare e collegare i proxy di `PropertyDAO` e `PropertyFees`, seguire la procedura nella sezione [Commissioni e custodia](#commissioni-e-custodia). Usare l’indirizzo del proxy DAO per le chiamate, le firme e le integrazioni.
+[`Governance`](src/Governance.sol) gestisce mandati e successioni. [`PropertyFees`](src/PropertyFees.sol) verifica deposito e debiti all’avvio del mandato. Per inizializzare e collegare i proxy di `Governance` e `PropertyFees`, seguire la procedura nella sezione [Commissioni e custodia](#commissioni-e-custodia). Usare l’indirizzo del proxy Governance per le chiamate, le firme e le integrazioni.
 
-La Property deve essere già collegata alla propria pool. Preparare l’hash Keccak-256 dell’atto completo accettato, un riferimento che consenta di leggerlo e l’indirizzo di servizio Rothbit per la designazione iniziale. Prima di configurare l’emissione, verificare il bytecode e gli slot ERC-20 negli artefatti della Property. La DAO legge i saldi di Property nello slot di mapping 0 e il totale emesso nello slot 2.
+La Property deve essere già collegata alla propria pool. Preparare l’hash Keccak-256 dell’atto completo accettato, un riferimento che consenta di leggerlo e l’indirizzo di servizio Rothbit per la designazione iniziale. Prima di configurare l’emissione, verificare il bytecode e gli slot ERC-20 negli artefatti della Property. Per conoscere il deposito richiesto leggere `fees.collateral()`.
 
 ### Aggiornamenti
 
-Per aggiornare la DAO, verificare la compatibilità dello storage e provare su Sepolia prima di chiamare `ProxyAdmin.upgradeAndCall`. Il proprietario del `ProxyAdmin` autorizza l'upgrade. Il registrar gestisce la prima designazione. Un upgrade compatibile conserva indirizzo, voti, mandati e collegamento alla custodia.
+Per aggiornare la Governance, verificare la compatibilità dello storage e provare su Sepolia prima di chiamare `ProxyAdmin.upgradeAndCall`. Il proprietario del `ProxyAdmin` autorizza l'upgrade. Il registrar gestisce la prima designazione. Un upgrade compatibile conserva indirizzo, mandati e collegamento alla custodia.
 
-Quando la versione definitiva sarà verificata, il proprietario può chiamare `renounceOwnership()` sul `ProxyAdmin` della DAO. Con l'implementazione attuale, la rinuncia impedisce definitivamente altri upgrade e la DAO continua a funzionare allo stesso indirizzo. Prima della rinuncia, verificare che la versione definitiva esponga solo il percorso di aggiornamento del proxy. Una DAO già distribuita direttamente richiede una nuova istanza per usare il proxy.
+Quando la versione definitiva sarà verificata, il proprietario può chiamare `renounceOwnership()` sul `ProxyAdmin` della Governance. Con l'implementazione attuale, la rinuncia impedisce definitivamente altri upgrade e la Governance continua a funzionare allo stesso indirizzo. Prima della rinuncia, verificare che la versione definitiva esponga solo il percorso di aggiornamento del proxy. Una Governance già distribuita direttamente richiede una nuova istanza per usare il proxy.
 
 ### Mandato e successione
 
-Per DAO V2 distribuire nuove istanze, inclusa una Property con burn e una ConversionPool con `onPropertyBurn`. Le vecchie Property non sono aggiornabili. Dopo `fees.setDAO(dao)` l'owner della Property verifica il proxy di custodia e chiama una sola volta `property.setCustody(fees)`. Usare i [nuovi ABI](abi/dao-v2). Il layout riserva gli slot preesistenti, ma i dati delle consultazioni e le firme V1 non sono migrabili automaticamente.
+Il layout di Governance e PropertyFees è cambiato anche rispetto alla prima versione con garanzia fissa. Non aggiornare direttamente i proxy precedenti. Le integrazioni devono leggere `collateral()` e i campi `available` e `locked` di `position`. Solo `withdrawable` indica la quantità ritirabile. Per Governance V3 distribuire nuove istanze, inclusa una Property con burn e una ConversionPool con `onPropertyBurn`. Le vecchie Property non sono aggiornabili. Dopo `fees.setGovernance(governance)` l'owner della Property verifica il proxy di custodia e chiama una sola volta `property.setCustody(fees)`. Usare gli [ABI V3](abi/governance-v3). Gli [ABI V2](abi/dao-v2) e il [manifest Sepolia V2](deployments/ethereum/sepolia/ITA03A-dao-v2/manifest.json) restano associati al deployment precedente. V3 separa le firme con un nuovo dominio.
 
-Il registrar registra la scelta del Proprietario con `registerInitialDesignation(wallet)`. Fino al primo insediamento può modificare la scelta o ritirarla con l'indirizzo zero. Il designato accetta tramite `acceptInitialMandate(designationNumber, deedHash, auth)`. Il deposito richiesto è `baseCollateral() + minimumExtra()`. La base e la soglia di candidatura sono il 25% della supply corrente. Il minimo aggiuntivo scala con il rapporto tra supply corrente e iniziale. Si arrotonda ogni soglia per eccesso all'unità minima.
+**Distribuire nuovi proxy per Governance, PropertyFees e LendingPool.** Il layout V3 elimina i campi della DAO V2 e riduce da tre a due gli slot dei checkpoint del lending. Un aggiornamento diretto di proxy con il vecchio layout leggerebbe i dati nelle posizioni sbagliate. Le posizioni e i mandati precedenti richiedono una migrazione separata. Per i futuri aggiornamenti conservare come riferimento la build distribuita e verificare il layout con il validatore OpenZeppelin.
 
-Ogni mandato dura 15 anni civili dall'insediamento, dal rinnovo o dal trasferimento. Le date conservano l'ora UTC e il 29 febbraio passa al 28 negli anni comuni. Il termine finale è il 90° anniversario di `Property.deployedAt()`. La minuta dell'atto richiede coordinamento separato su decorrenza, irrevocabilità, successione, elezioni e riduzione della supply.
+Il registrar registra la scelta del Proprietario con `registerInitialDesignation(wallet)`. Fino al primo insediamento può modificare la scelta o ritirarla con l'indirizzo zero. Il designato accetta tramite `acceptInitialMandate(designationNumber, deedHash, auth)`. Il deposito richiesto è `collateral()`.
 
-- `renewMandate(maxUSDT, auth)` fa ripartire i 15 anni conservando successore, garanzie e periodi contabili.
-- `transferMandate(maxUSDT, deedHash, from, to)` richiede le due autorizzazioni e un destinatario senza arretrati. Trasferisce la base e il minimo aggiuntivo, lascia eccedenze e TAG al cedente e cancella il successore.
-- Per entrambe le operazioni, approvare la custodia per il saldo dovuto. Il pagamento avviene nella stessa transazione entro il limite firmato, anche per la quota maturata nel blocco. Se il limite è insufficiente, l'intera operazione fallisce.
-- `setSuccessor(wallet, auth)` e `removeSuccessor(auth)` modificano la designazione fino alla scadenza. La sospensione per debito non rende vacante il mandato.
-- `acceptSuccession(deedHash, auth)` è disponibile dalla scadenza inclusa fino a `successionDeadline()` escluso, al massimo 90 giorni. Nel frattempo le commissioni si fermano e i depositi restano vincolati. Il successore eredita depositi Property e TAG, debiti, blocchi e sospensione, conservando eventuali proprie posizioni. Le disponibilità personali restano nei wallet.
-- `resign(mandateId, auth)` rende subito disponibile l'elezione senza burn. Se manca un successore o scade la finestra, `syncDAO()` addebita al precedente Beneficiario la sola base e la brucia dal saldo della custodia. Il debito residuo rimane sul vecchio account. Alla fine dei 90 anni la destinazione termina senza burn né elezioni.
+Ogni mandato dura 5 anni civili dall'insediamento, dal trasferimento o dall'ultimo rinnovo automatico o manuale. Le date conservano l'ora UTC e il 29 febbraio passa al 28 negli anni comuni. Il termine finale è il 90° anniversario di `Property.deployedAt()`. La minuta dell'atto richiede coordinamento separato su decorrenza, irrevocabilità, successione, subentro e riduzione della supply.
+
+- Ogni pagamento positivo riuscito tramite `PropertyFees.pay(maxUSDT)` del Beneficiario in carica rinnova il mandato per cinque anni dalla data del pagamento. Anche 0,000001 USDT bastano in `Active` se esiste un debito. Il debito residuo continua a maturare secondo le stesse regole. In `GracePeriod` e `Liquidatable` serve il saldo integrale.
+- Nella stessa transazione la custodia aggiorna il registro e la Governance emette `MandateRenewed`, conserva il successore e aggiorna la data dell'eventuale burn. Il rinnovo non anticipa mai la scadenza, anche tra il 28 e il 29 febbraio. Resta valido il limite di 90 anni.
+- I pagamenti di ex Beneficiari e quelli effettuati dalla scadenza inclusa non rinnovano il mandato. Un pagamento fallito lascia invariata la scadenza. La funzione `renewAfterPayment` è riservata alla custodia.
+- `renewMandate(maxUSDT, auth)` consente il rinnovo manuale anche con debito zero, per esempio se gli sconti azzerano le commissioni. Se esiste debito, richiede il saldo integrale.
+- `transferMandate(maxUSDT, deedHash, from, to)` richiede le due autorizzazioni e un destinatario senza arretrati. Trasferisce la garanzia e cancella il successore.
+- Per il rinnovo manuale e il trasferimento, approvare la custodia per il saldo dovuto. Il pagamento avviene nella stessa transazione entro il limite firmato, anche per la quota maturata nel blocco. Se il limite è insufficiente, l'intera operazione fallisce.
+- `setSuccessor(wallet, auth)` designa o sostituisce il successore fino alla scadenza. Per cancellarlo usare `setSuccessor(address(0), auth)`. Il mandato rimane occupato anche quando è liquidabile.
+- `acceptSuccession(deedHash, auth)` è disponibile dalla scadenza inclusa fino a `successionDeadline()` escluso, al massimo 90 giorni. Nel frattempo le commissioni si fermano e i depositi restano vincolati. Il successore deve essere senza arretrati propri presso questa custodia. Eredita la garanzia, il debito e la data di liquidabilità del mandato precedente. Le disponibilità personali restano nei wallet.
+- `resign(mandateId, auth)` cancella il successore e libera subito il mandato senza burn se la procedura di liquidazione non è in corso.
+
+### Scadenza senza successione
+
+**L’ex Beneficiario perde tutti i Property di questo immobile presenti nel suo wallet alla scadenza prevista, anche se ha pagato tutte le commissioni e dispone ancora delle chiavi.** Il burn è irreversibile e non richiede un’approvazione ERC-20. La garanzia depositata, i TAG, le altre Property e i saldi di altri indirizzi restano esclusi.
+
+Senza successore, la scadenza coincide con la fine del mandato. Se il Beneficiario ha designato un successore, si attende la fine della finestra di accettazione. Un’accettazione valida sostituisce la scadenza precedente. Rinnovo, trasferimento, liquidazione e dimissioni aggiornano o cancellano il termine. Alla fine della destinazione di 90 anni non si genera un nuovo burn. Rimangono dovuti i burn già maturati prima di quel termine.
+
+`Property.expiringWallet()` e `burnAt()` identificano il wallet e il termine. Da quel momento, fino alla sincronizzazione, i trasferimenti che ne modificano il saldo falliscono con `Sync expired mandate`. Il tempo da solo non esegue transazioni su Ethereum. Chiunque può chiamare `syncGovernance()` per eseguire il burn una volta sola. L’evento `ExpiredBalanceBurned` indica saldo eliminato e supply residua. Il registro libera il wallet alla scadenza del mandato e le commissioni si fermano. La custodia conserva il deposito in attesa del pagamento.
+
+Per subentrare, un altro wallet idoneo senza arretrati deve seguire questi passaggi.
+
+1. Leggere `fees.takeoverQuote()`. La funzione considera anche il burn già dovuto e restituisce prezzo in USDT, garanzia trattenuta ed eccedenza in Property. Verificare la disponibilità tramite `mandateStatus()`.
+2. Approvare `PropertyFees` per gli USDT e chiamare `claimExpiredMandate(mandateId, maxUSDT, deedHash, auth)`. La chiamata esegue anche la sincronizzazione se necessaria. Se fallisce, annulla tutte le modifiche della stessa transazione.
+3. La treasury riceve il valore corrente dell’intero deposito precedente, calcolato sulla supply dopo il burn e arrotondato per eccesso all’unità minima di USDT. La custodia trattiene il 10% della supply ridotta, arrotondato per eccesso. Il nuovo Beneficiario riceve nel wallet tutta l’eccedenza e recupera anche eventuali depositi propri già effettuati. `CollateralRebalanced` indica quota trattenuta ed eccedenza del deposito acquistato. L’eventuale debito oltre il prezzo resta all’ex Beneficiario.
+
+Con 21.000.000 Property iniziali e 6.300.000 bruciati, la supply scende a 14.700.000. Dei 2.100.000 Property acquistati, 1.470.000 restano in custodia e 630.000 vanno al wallet. Se l’immobile vale 21.000.000 USD, il pagamento totale è di 3.000.000 USDT.
 
 Il burn riduce definitivamente la supply. La pool aggiunge al valore del TAG la differenza tra i valori delle riserve calcolati con la nuova e la vecchia supply, nella stessa transazione e senza emettere TAG. La LendingPool continua a leggere il feed TAG/USD separato in `LendingAccounting.readTagPrice`.
 
-### Elezioni e prove
+### Subentro al primo richiedente idoneo
 
-`mandateStatus()` ricava lo stato dal tempo, anche senza transazioni. Chiunque può chiamare `syncDAO()`. Dopo le dimissioni la prima chiamata apre la votazione. Dopo il burn serve una nuova chiamata almeno nel blocco successivo. Lo snapshot usa il blocco precedente all'apertura. Dopo un'interruzione del servizio l'intera finestra di voto decorre dall'apertura effettiva.
+Dopo le dimissioni, il primo portafoglio idoneo che esegue con successo `claimMandate(deedHash, auth)` assume il mandato. Conta l'ordine di esecuzione delle transazioni, anche nello stesso blocco. Un deposito anticipato non dà priorità.
 
-1. Prima di `closesAt`, chiamare `recordSnapshot(id, header, accountProof, supplyProof)`. L'intestazione RLP deve corrispondere a `getConsultation(id).snapshotHash`. Usare `eth_getProof` al blocco indicato per la Property, con slot supply 2 su 32 byte. La libreria [Snapshot](src/DAO/Snapshot.sol) verifica anche il codice del token.
-2. `nominate(id, deedHash, auth)` richiede il saldo minimo tra wallet e custodia. `vote(id, candidate, proof, auth)` conta una sola volta il saldo positivo allo snapshot, sommando la custodia. Per il wallet usare la prova dello slot `keccak256(abi.encode(wallet, uint256(0)))`, anche in caso di assenza. Pool e custodia non votano. Le riserve della pool contano nel denominatore e possono rendere il quorum irraggiungibile.
-3. Allo scadere dei 10 giorni, `recordOutcome(id)` o `syncDAO()` applica il quorum del 50%, risolve le parità a favore dell'ultimo voto tra i primi e ricontrolla saldo e deposito. Senza prova, candidati, quorum o vincitore idoneo, la prossima apertura è possibile da `closesAt + 30 days`. Nessuna votazione durante il mandato o la successione.
+Il richiedente deve accettare l'atto, avere già depositato almeno `collateral()` presso `PropertyFees` e avere debito zero. Valgono gli stessi requisiti della prima nomina. Anche il precedente Beneficiario può subentrare se li soddisfa. Non occorre l'autorizzazione del registrar. L'evento `MandateStarted` identifica il nuovo Beneficiario e la scadenza.
+
+| Stato di `mandateStatus()` | Disponibilità |
+| --- | --- |
+| 0 InitialDesignation | Il primo incarico rimane riservato al designato. |
+| 1 Active, 2 GracePeriod | Il Beneficiario conserva il mandato. |
+| 3 AwaitingSuccession | Solo il successore può subentrare con `acceptSuccession`. |
+| 4 Expired | Usare `syncGovernance` o procedere direttamente con `claimExpiredMandate`. |
+| 5 Vacant | Dopo le dimissioni, usare `claimMandate` con deposito proprio. |
+| 6 Terminated | La destinazione è conclusa. |
+| 7 Liquidatable | Un altro wallet idoneo può usare `liquidateMandate`. |
+| 8 AwaitingPayment | Burn già contabilizzato. Il deposito resta riservato al subentro a pagamento con `claimExpiredMandate`. |
+
+Chiunque può chiamare `syncGovernance()` per eseguire il burn separatamente o chiudere la destinazione. Chiamate ripetute non bruciano altre quote. La sincronizzazione di una scadenza non abilita `claimMandate`.
 
 ### Autorizzazioni
 
-Per agire direttamente usare `(msg.sender, 0, "0x")`. Per inoltrare una firma EOA o ERC-1271, usare EIP-712 con nome `PropertyDAO`, versione `2`, chain ID e indirizzo del proxy DAO. Firmare `Authorization(address wallet,uint8 action,uint256 referenceId,bytes32 dataHash,uint256 nonce,uint256 deadline)`. Leggere `nonces(wallet)` prima della firma. Anche le operazioni dirette consumano un nonce. Le scadenze sono timestamp Unix inclusivi.
+Per agire direttamente usare `(msg.sender, 0, "0x")`. Per inoltrare una firma EOA o ERC-1271, usare EIP-712 con nome `Governance`, versione `3`, chain ID e indirizzo del proxy Governance. Firmare `Authorization(address wallet,uint8 action,uint256 referenceId,bytes32 dataHash,uint256 nonce,uint256 deadline)`. Leggere `nonces(wallet)` prima della firma. Anche le operazioni dirette consumano un nonce. Le scadenze sono timestamp Unix inclusivi.
 
 | Azione | referenceId | dataHash |
 | --- | --- | --- |
-| 0 Nominate | consultazione | deedHash |
-| 1 Vote | consultazione | indirizzo candidato su 32 byte |
 | 2 Resign | mandato | zero |
 | 3 AcceptInitialMandate | designazione | deedHash |
 | 4 Renew | mandato | maxUSDT su 32 byte |
 | 5 Transfer e 6 AcceptTransfer | mandato | `keccak256(abi.encode(from.wallet, to.wallet, deedHash, maxUSDT))` |
-| 7 SetSuccessor | mandato | indirizzo successore su 32 byte |
-| 8 RemoveSuccessor | mandato | zero |
+| 7 SetSuccessor | mandato | indirizzo del successore su 32 byte oppure zero per ritirare la designazione |
 | 9 AcceptSuccession | mandato scaduto | deedHash |
+| 10 ClaimMandate | ultimo mandato (mandateCount) | deedHash |
+| 11 Liquidate | mandato in corso | `keccak256(abi.encode(deedHash, maxUSDT))` |
+| 12 ClaimExpired | mandato scaduto | `keccak256(abi.encode(deedHash, maxUSDT))` |
 
 ### Prova e automazione Sepolia
 
-Dopo `forge build`, usare Node con ethers 6.17.0 del progetto, RPC Sepolia in `ETHEREUM_RPC_URL` e l'account di test configurato in `.deploy/sepolia`. Lo script di integrazione usa un ERC-20 di prova a sei decimali con mint libero, un atto simulato e un minimo iniziale di 1.000.000 Property come nei test. Il medesimo account di prova ricopre i ruoli amministrativi, di tesoreria e di primo Beneficiario. Nessun valore reale o compatibilità paymaster è implicito.
+Dopo `forge build`, usare Node con ethers 6.17.0 del progetto, RPC Sepolia in `ETHEREUM_RPC_URL` e l'account di test configurato in `.deploy/sepolia`. Lo script di integrazione usa un ERC-20 di prova a sei decimali con mint libero, un atto simulato e una garanzia iniziale di 2.100.000 Property come nei test. Il medesimo account di prova ricopre i ruoli amministrativi, di tesoreria e di primo Beneficiario. Nessun valore reale o compatibilità paymaster è implicito.
 
 ```bash
-npm run deploy:dao:sepolia
-npm run deploy:dao:sepolia -- --broadcast
-npm run sync:dao
-npm run sync:dao -- --broadcast
+npm run deploy:governance:sepolia
+npm run deploy:governance:sepolia -- --broadcast
+npm run sync:governance
+npm run sync:governance -- --broadcast
 ```
 
-Il primo runner crea e collega i proxy, prova l'insediamento e le dimissioni e apre la prima elezione. Riprende dal registro locale `.deploy/sepolia/dao-v2.json` verificando le ricevute. Il secondo esegue un ciclo per invocazione sul [manifest di prova](deployments/ethereum/sepolia/ITA03A-dao-v2/manifest.json) o sul proxy indicato in `DAO_ADDRESS`. Senza `--broadcast` simula le operazioni disponibili. Per il servizio periodico eseguire il secondo comando di sincronizzazione ogni pochi minuti senza sovrapposizioni. Riprovare se il nodo è in ritardo o usare un RPC con prove storiche. Dopo un burn attendere il blocco successivo. Il runner registra la prova e finalizza le elezioni scadute. Qualunque wallet può eseguire le stesse operazioni pubbliche. Il runner non sceglie i candidati.
+Il primo script crea e collega i proxy, prova l'insediamento, le dimissioni, il saldo di eventuali commissioni e il subentro con `claimMandate`. Riprende dal registro locale `.deploy/sepolia/governance-v3.json` verificando le ricevute. Il secondo esegue un ciclo per invocazione sul proxy del manifest generato in `deployments/ethereum/sepolia/ITA03A-governance-v3/manifest.json` o su quello indicato in `GOVERNANCE_ADDRESS`. Verifica il dominio V3, contabilizza un gruppo di variazioni se lo storico supera il limite della singola operazione e, quando è aggiornato, chiama `syncGovernance` se necessario. Senza `--broadcast` simula le operazioni disponibili. Il servizio non assume il mandato per conto degli utenti.
 
-Per la sincronizzazione si può usare un firmatario separato con `DAO_SIGNER_DIR`. La directory contiene `account.json` con `address`, `chainId` e nome del file `keystore`, il keystore cifrato e il file locale `password`. Tenerli fuori dal repository. In caso di revert confermato nel deploy, verificare la causa e riprendere con `RETRY_REVERTED` impostato all'hash della singola transazione. Il registro conserva il tentativo precedente.
+Per la sincronizzazione si può usare un firmatario separato con `GOVERNANCE_SIGNER_DIR`. La directory contiene `account.json` con `address`, `chainId` e nome del file `keystore`, il keystore cifrato e il file locale `password`. Tenerli fuori dal repository. In caso di revert confermato nel deploy, verificare la causa e riprendere con `RETRY_REVERTED` impostato all'hash della singola transazione. Il registro conserva il tentativo precedente.
 
-- `npm run verify:dao:sepolia` confronta ricevute, implementazioni dei proxy, bytecode e prova della prima elezione con il [rapporto Sepolia](deployments/ethereum/sepolia/ITA03A-dao-v2/verification.json). Per generare il primo rapporto indicare l'hash di registrazione in `SNAPSHOT_TX` e aggiungere `-- --write`.
-- `npm run check:dao:fork` richiede un RPC con accesso allo stato storico. Sul fork locale al blocco della registrazione usa la prova reale del saldo del votante, simula candidatura e voto, avanza alla chiusura e poi alla scadenza del mandato. Nessuna trasmissione sulla rete.
-- `npm run abi:dao` rigenera gli ABI dalla build corrente. `npm run check:dao` controlla ABI, slot rilevanti e dimensioni.
+- `npm run verify:governance:sepolia` confronta ricevute, implementazioni dei proxy, bytecode e insediamento del secondo mandato con il rapporto V3. Per generare il primo rapporto aggiungere `-- --write`.
+- `npm run check:governance:fork` richiede un RPC con accesso allo stato storico. Sul fork locale al blocco delle dimissioni simula il pagamento di eventuali arretrati, il subentro e il burn alla scadenza. Nessuna trasmissione sulla rete.
+- `npm run abi:governance` rigenera gli ABI dalla build corrente. `npm run check:governance` controlla ABI, slot rilevanti e dimensioni.
 
 ## Build, test e deploy Sepolia
 
@@ -180,12 +236,12 @@ Dalla cartella `contracts`, usare Foundry e il compilatore Solidity 0.8.31 previ
 
 ```bash
 forge build
-npm run check:dao
+npm run check:governance
 forge test --summary
 npm run validate:upgrades
 ```
 
-Per verifiche mirate usare `forge test --match-contract LendingTest` per prestiti, interessi e liquidazioni, oppure `forge test --match-contract '^(TokensTest|PropertyCategoryTest|PropertyAnnualValueTest)$'` per token, categoria e rivalutazioni. Il validatore OpenZeppelin verifica che `ConversionPool`, `PropertyDAO` e `PropertyFees` siano adatti ai proxy. Per una nuova implementazione da installare su un proxy, passare `--contract`, `--reference` e `--reference-dir` al [validatore del repository](scripts/validate-upgrades.mjs) e usare come riferimento la build effettivamente distribuita.
+Per verifiche mirate usare `forge test --match-contract LendingTest` per prestiti, interessi e liquidazioni, oppure `forge test --match-contract '^(TokensTest|PropertyCategoryTest|PropertyAnnualValueTest)$'` per token, categoria e rivalutazioni. Il validatore OpenZeppelin verifica che `ConversionPool`, `LendingPool`, `Governance` e `PropertyFees` siano adatti ai proxy. Per una nuova implementazione da installare su un proxy, passare `--contract`, `--reference` e `--reference-dir` al [validatore del repository](scripts/validate-upgrades.mjs) e usare come riferimento la build effettivamente distribuita.
 
 ### Verifica formale
 
@@ -203,7 +259,7 @@ Foundry esegue le specifiche come test. Il comando `smoke` valida i controlli po
 
 Le specifiche esercitano `ConversionPool` tramite il proxy e verificano depositi, riscatti, arrotondamenti, valore del collaterale registrato, rollback e autorizzazioni. Le verifiche di `Property` e `TAG` coprono inoltre supply, trasferimenti e permessi. I casi partono dal deploy e verificano operazioni o sequenze finite con le precondizioni espresse nei test.
 
-Per verificare lo storico di saldi, valori e supply, eseguire `scripts/check-history-math.sh` e, dopo lo smoke test, `scripts/formal-history.sh`. La [guida alle prove dello storico](verification/HISTORY.md) descrive le 40 proprietà Kontrol, le prove per induzione in Z3, le verifiche modulari del bytecode di `TAG`, `Property` e `PropertyFees` e le sequenze casuali di 512 operazioni con controllo della custodia.
+Per verificare lo storico di saldi, valori e supply, eseguire `scripts/check-history-math.sh` e, dopo lo smoke test, `scripts/formal-history.sh`. La [guida alle prove dello storico](verification/HISTORY.md) descrive le proprietà Kontrol, le prove per induzione in Z3, le verifiche modulari del bytecode di `TAG`, `Property` e `LendingPool` e le sequenze casuali di 512 operazioni con controllo della custodia.
 
 La suite aggiuntiva [ConversionSafetyFormal](test/formal/ConversionSafety.t.sol) distingue il titolare iniziale dal secondo utente e verifica anche cicli tra due immobili, donazioni, rivalutazioni e conservazione dei saldi dopo un upgrade. Per riprodurre le verifiche dopo lo smoke test, eseguire dalla cartella `contracts` i comandi seguenti.
 
@@ -235,11 +291,11 @@ Il comando stampa il percorso della campagna in `verification/runs/`. Consultare
 
 ### Deploy Sepolia
 
-`ConversionPool`, `LendingPool`, `PropertyDAO` e `PropertyFees` usano `TransparentUpgradeableProxy`. Passare al costruttore l’indirizzo dell’implementazione, il proprietario iniziale del `ProxyAdmin` e i dati codificati per `initialize`. Il proprietario del `ProxyAdmin` autorizza gli upgrade. I permessi operativi, come `addAllowedProperty`, `setTagPriceFeed` o la designazione del primo Beneficiario, seguono i ruoli configurati nell’implementazione. Usare l’indirizzo del proxy per le integrazioni.
+`ConversionPool`, `LendingPool`, `Governance` e `PropertyFees` usano `TransparentUpgradeableProxy`. Passare al costruttore l’indirizzo dell’implementazione, il proprietario iniziale del `ProxyAdmin` e i dati codificati per `initialize`. Il proprietario del `ProxyAdmin` autorizza gli upgrade. I permessi operativi, come `addAllowedProperty`, `setTagPriceFeed` o la designazione del primo Beneficiario, seguono i ruoli configurati nell’implementazione. Usare l’indirizzo del proxy per le integrazioni.
 
 Gli script Ethereum del repository sono configurati per Sepolia e per il caso ITA03A. Gli script leggono `ETHEREUM_RPC_URL` ed `ETHEREUM_CHAIN_ID=11155111` da `.env.ethereum` nella directory superiore a `contracts` e i dati del signer amministrativo da `.deploy/sepolia/`. Eseguire `forge build`, poi `node scripts/simulate-sepolia-category.mjs`. Dopo una simulazione riuscita, `node scripts/deploy-sepolia-category.mjs --broadcast` usa il signer Sepolia configurato e registra proxy, ricevute, hash e collegamenti in `deployments/ethereum/sepolia/ITA03A-conversion-v1`. Il percorso Property usa `node scripts/deploy-property-sepolia.mjs` per il preflight e `--broadcast` per la pubblicazione. Conservare il manifest del deploy originale ITA03A come storico.
 
-Consultare i [manifest Sepolia](deployments/ethereum/sepolia) per il deployment da usare. I runner documentati coprono TAG, ConversionPool, Property, PropertyDAO e PropertyFees. Per LendingPool le sezioni sopra descrivono l’inizializzazione del proxy e la configurazione da verificare su Sepolia.
+Consultare i [manifest Sepolia](deployments/ethereum/sepolia) per il deployment da usare. I runner documentati coprono TAG, ConversionPool, Property, Governance e PropertyFees. Per LendingPool le sezioni sopra descrivono l’inizializzazione del proxy e la configurazione da verificare su Sepolia.
 
 ## Archivio storico
 

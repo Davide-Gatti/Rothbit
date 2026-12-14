@@ -36,3 +36,10 @@
 /deployments/ethereum/sepolia/ITA03A-dao-v2/*
 !/deployments/ethereum/sepolia/ITA03A-dao-v2/manifest.json
 !/deployments/ethereum/sepolia/ITA03A-dao-v2/verification.json
+!/abi/governance-v3/
+/abi/governance-v3/*
+!/abi/governance-v3/*.json
+!/deployments/ethereum/sepolia/ITA03A-governance-v3/
+/deployments/ethereum/sepolia/ITA03A-governance-v3/*
+!/deployments/ethereum/sepolia/ITA03A-governance-v3/manifest.json
+!/deployments/ethereum/sepolia/ITA03A-governance-v3/verification.json

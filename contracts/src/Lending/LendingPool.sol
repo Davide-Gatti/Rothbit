@@ -5,7 +5,9 @@ import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IER
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
-import {ITAG} from "../Tokens/Interfaces/ITAG.sol";
+import {ITAG} from "../Tokens/TAG.sol";
+import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
+import {BalanceHistory} from "../Tokens/BalanceHistory.sol";
 import {LendingAccounting} from "./LendingAccounting.sol";
 
 
@@ -22,6 +24,38 @@ interface ILendingBacking {
 
 contract LendingPool is LendingAccounting {
     using SafeERC20 for IERC20;
+    using LendingFeeHistory for LendingFeeHistory.History;
+
+    LendingFeeHistory.History private feeHistory;
+
+
+
+    /// @notice Avvia lo storico anche per una riserva già popolata prima dell'upgrade.
+    function syncFeeLiquidity() public {
+
+        Reserve storage reserve = reserves[TAG];
+        feeHistory.recordCash(reserve.cash, reserve.lendShares);
+    }
+
+
+
+    function feeBalanceAt(address wallet, uint timestamp) external view returns(uint balance, uint until) {
+
+        require(timestamp <= block.timestamp, "Future fee balance");
+        if (wallet == address(this)) return (0, type(uint).max);
+        return feeHistory.balanceAt(wallet, userLendShares[wallet][TAG], timestamp);
+    }
+
+
+
+    function setLendShares(address wallet, address asset, uint shares) private {
+
+        if (asset == TAG && wallet != address(this)) {
+
+            feeHistory.recordShares(wallet, userLendShares[wallet][asset], shares);
+        }
+        userLendShares[wallet][asset] = shares;
+    }
 
 
 
@@ -144,7 +178,7 @@ contract LendingPool is LendingAccounting {
         reserve.cash += _amount;
         reserve.lent += _amount;
         reserve.lendShares += newShares;
-        userLendShares[msg.sender][_asset] += newShares;
+        setLendShares(msg.sender, _asset, userLendShares[msg.sender][_asset] + newShares);
 
 
         //&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
@@ -154,6 +188,7 @@ contract LendingPool is LendingAccounting {
 
         transferIn(_asset, _amount);
 
+        if (_asset == TAG) syncFeeLiquidity();
         emit Supplied(msg.sender, _asset, _amount);
     }
 
@@ -199,7 +234,7 @@ contract LendingPool is LendingAccounting {
 
         //𝐄𝐅𝐅𝐄𝐂𝐓𝐒
 
-        userLendShares[msg.sender][_asset] -= sharesToBurn;
+        setLendShares(msg.sender, _asset, userLendShares[msg.sender][_asset] - sharesToBurn);
         reserve.lendShares -= sharesToBurn;
         reserve.lent -= _amount;
         reserve.cash -= _amount;
@@ -223,6 +258,7 @@ contract LendingPool is LendingAccounting {
             transferOut(_asset, _amount);
         }
 
+        if (_asset == TAG) syncFeeLiquidity();
         emit Withdrawn(msg.sender, _asset, _amount);
     }
 
@@ -269,6 +305,7 @@ contract LendingPool is LendingAccounting {
 
         transferOut(_asset, _amount);
 
+        if (_asset == TAG) syncFeeLiquidity();
         emit Borrowed(msg.sender, _asset, _amount);
     }
 
@@ -300,6 +337,7 @@ contract LendingPool is LendingAccounting {
 
         transferIn(_asset, _amount);
 
+        if (_asset == TAG) syncFeeLiquidity();
         emit Repaid(msg.sender, _asset, _amount);
     }
 
@@ -350,8 +388,8 @@ contract LendingPool is LendingAccounting {
         //𝐄𝐅𝐅𝐄𝐂𝐓𝐒
 
         applyDebtRepayment(_user, _debtAsset, debtShares, repayAmount);
-        userLendShares[_user][_collateralAsset] -= collateralShares;
-        userLendShares[msg.sender][_collateralAsset] += collateralShares;
+        setLendShares(_user, _collateralAsset, userLendShares[_user][_collateralAsset] - collateralShares);
+        setLendShares(msg.sender, _collateralAsset, userLendShares[msg.sender][_collateralAsset] + collateralShares);
 
 
         //&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
@@ -367,6 +405,7 @@ contract LendingPool is LendingAccounting {
         if (userLendShares[_user][TAG] == 0 && userLendShares[_user][USDT] == 0) {
             recordPositionDeficit(_user);
         }
+        syncFeeLiquidity();
     }
 
 
@@ -389,6 +428,7 @@ contract LendingPool is LendingAccounting {
         seizeResidualCollateral(_user, TAG);
         seizeResidualCollateral(_user, USDT);
         recordPositionDeficit(_user);
+        syncFeeLiquidity();
     }
 
 
@@ -425,6 +465,7 @@ contract LendingPool is LendingAccounting {
 
         transferIn(_asset, _amount);
 
+        if (_asset == TAG) syncFeeLiquidity();
         emit DeficitCovered(msg.sender, _asset, _amount);
     }
 
@@ -514,7 +555,7 @@ contract LendingPool is LendingAccounting {
 
             return;
         }
-        userLendShares[_user][_asset] = 0;
+        setLendShares(_user, _asset, 0);
         userLendShares[address(this)][_asset] += shares;
 
         emit ResidualCollateralSeized(_user, _asset, shares);
@@ -631,5 +672,83 @@ contract LendingPool is LendingAccounting {
             IERC20(_asset).balanceOf(address(this)) + _amount == poolBalance && IERC20(_asset).balanceOf(msg.sender) == userBalance + _amount,
             "Invalid transfer amount"
         );
+    }
+}
+
+
+library LendingFeeHistory {
+
+    using BalanceHistory for BalanceHistory.Trace;
+
+    // 128 bit di liquidità, meno di 80 di precisione.
+    uint constant PRECISION = 1e24;
+
+    struct Point {
+
+        uint48 timestamp;
+        uint shares;
+    }
+
+    struct History {
+
+        BalanceHistory.Trace cashPerShare;
+        mapping(address => Point[]) positions;
+    }
+
+
+
+    /// @dev Il rapporto cambia anche quando un altro utente prende o restituisce TAG.
+    function recordCash(History storage self, uint cash, uint shares) internal {
+
+        uint available = Math.min(cash, type(uint128).max);
+        self.cashPerShare.record(shares == 0 ? 0 : available * PRECISION / shares);
+    }
+
+
+
+    /// @dev Registra soltanto chi cambia quote. Prima del primo movimento conserva le eventuali quote pre-upgrade.
+    function recordShares(History storage self, address wallet, uint previous, uint shares) internal {
+
+        Point[] storage points = self.positions[wallet];
+        if (points.length == 0 && previous != 0) points.push().shares = previous;
+
+        uint48 nowAt = SafeCast.toUint48(block.timestamp);
+        if (points.length != 0 && points[points.length - 1].timestamp == nowAt) {
+
+            points[points.length - 1].shares = shares;
+            return;
+        }
+
+        Point storage point = points.push();
+        point.timestamp = nowAt;
+        point.shares = shares;
+    }
+
+
+
+    /// @notice Quota di liquidità al tempo richiesto. Senza quote si salta direttamente al prossimo deposito.
+    function balanceAt(History storage self, address wallet, uint shares, uint timestamp) internal view returns(uint balance, uint until) {
+
+        Point[] storage points = self.positions[wallet];
+        uint next = upperBound(points, timestamp);
+        until = next == points.length ? type(uint).max : points[next].timestamp;
+        if (points.length != 0) shares = next == 0 ? 0 : points[next - 1].shares;
+        if (shares == 0) return (0, until);
+
+        (uint cash, uint change) = self.cashPerShare.balanceAt(timestamp);
+        return (shares * cash / PRECISION, Math.min(until, change));
+    }
+
+
+
+    function upperBound(Point[] storage points, uint timestamp) private view returns(uint low) {
+
+        uint high = points.length;
+        while (low < high) {
+
+            uint middle = Math.average(low, high);
+            if (points[middle].timestamp > timestamp) high = middle;
+            else low = middle + 1;
+        }
     }
 }

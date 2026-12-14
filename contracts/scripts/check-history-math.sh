@@ -17,7 +17,6 @@ echo '11 verifiche aritmetiche dello storico completate.'
 results=$("$solver" verification/lemmas/history-induction.smt2)
 diff -u <(for ((i=0; i<14; i++)); do printf 'sat\nunsat\n'; done) <(printf '%s\n' "$results")
 echo '14 verifiche per induzione e ricerca completate.'
-python3 scripts/check-history-bytecode.py "$solver"
 
 results=$("$solver" verification/lemmas/history-custody.smt2)
 diff -u <(for ((i=0; i<7; i++)); do printf 'sat\nunsat\n'; done) <(printf '%s\n' "$results")

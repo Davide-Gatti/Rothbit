@@ -6,8 +6,8 @@ import {OwnableUpgradeable} from "@openzeppelin/contracts-upgradeable/access/Own
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import {ITAG} from "./Tokens/Interfaces/ITAG.sol";
-import {IPROP} from "./Tokens/Interfaces/IPROP.sol";
+import {ITAG} from "./Tokens/TAG.sol";
+import {IPROP} from "./Tokens/Property.sol";
 
 
 contract ConversionPool is ReentrancyGuard, OwnableUpgradeable {
@@ -46,6 +46,9 @@ contract ConversionPool is ReentrancyGuard, OwnableUpgradeable {
 
 
    string public poolTAG;
+   address public beneficiaryRegistry;
+
+   event RegistryLinked(address indexed registry);
 
 
 
@@ -53,6 +56,16 @@ contract ConversionPool is ReentrancyGuard, OwnableUpgradeable {
    event TAGConvertedToProperty(address indexed user, address indexed property, uint tagAmount, uint propertyAmount);
 
    
+
+
+
+    /// @notice Fissa per tutte le Property della pool il registro condiviso della piattaforma.
+    function setBeneficiaryRegistry(address registry) external onlyOwner {
+
+        require(beneficiaryRegistry == address(0) && registry.code.length != 0, "Invalid registry");
+        beneficiaryRegistry = registry;
+        emit RegistryLinked(registry);
+    }
 
 
 
@@ -114,7 +127,7 @@ contract ConversionPool is ReentrancyGuard, OwnableUpgradeable {
         require(IPROP(msg.sender).pool() == address(this), "Property pool mismatch");
 
         uint supply = IERC20(msg.sender).totalSupply();
-        require(supply > 0 && supply == previousSupply - (previousSupply + 3) / 4, "Invalid burn");
+        require(supply > 0 && supply < previousSupply, "Invalid burn");
         uint deposited = depositedProperties[msg.sender];
         if (deposited == 0) return;
 
@@ -123,37 +136,6 @@ contract ConversionPool is ReentrancyGuard, OwnableUpgradeable {
         ITAG(TAG).updateValue(ITAG(TAG).getValue() + increase);
     }
 
-
-
-
-    /// @notice Callback del mint Property: sottrae da TAG la diluizione del collaterale registrato.
-    /// @dev Solo token autorizzati e affidabili possono notificare la propria supply precedente.
-    ///      Un errore annulla anche il mint e il consumo del budget annuale di Property.
-    function onPropertyMint(uint previousSupply) external nonReentrant {
-
-
-        require(allowedProperties[msg.sender], "Property not allowed");
-        checkPropertyCategory(msg.sender);
-        require(IPROP(msg.sender).pool() == address(this), "Property pool mismatch");
-
-        uint supply = IERC20(msg.sender).totalSupply();
-        require(previousSupply > 0 && supply > previousSupply, "Invalid supply change");
-
-        //------------------------------------------------------------------------------------------
-
-        uint deposited = depositedProperties[msg.sender];
-        if (deposited == 0) return;
-
-        uint propertyValue = IPROP(msg.sender).getValue();
-        uint previousCollateral = Math.mulDiv(deposited, propertyValue, previousSupply);
-        uint newCollateral = Math.mulDiv(deposited, propertyValue, supply);
-
-
-        uint newTAGValue = ITAG(TAG).getValue() - (previousCollateral - newCollateral);
-        require((newTAGValue == 0) == (IERC20(TAG).totalSupply() == 0), "Insufficient collateral precision");
-
-        ITAG(TAG).updateValue(newTAGValue);
-    }
 
 
 

@@ -410,17 +410,17 @@ contract ConversionSafetyFormal is Test {
 
         vm.prank(USER);
         vm.expectRevert("Property not allowed");
-        pool.onPropertyMint(previousSupply);
+        pool.onPropertyBurn(previousSupply);
         initialState();
     }
 
 
     function test_invalidCallbackSupplyRollback(uint previousSupply) public {
 
-        vm.assume(previousSupply >= SUPPLY || previousSupply == 0);
+        vm.assume(previousSupply <= SUPPLY);
         vm.prank(address(first));
-        vm.expectRevert("Invalid supply change");
-        pool.onPropertyMint(previousSupply);
+        vm.expectRevert("Invalid burn");
+        pool.onPropertyBurn(previousSupply);
         initialState();
     }
 

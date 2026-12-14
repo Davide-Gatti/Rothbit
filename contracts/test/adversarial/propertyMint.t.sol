@@ -28,7 +28,7 @@ contract PropertyMintAdversarialTest is RealTokens {
     function test_callbackRejectsUnchangedSupply() public {
         uint supply = property.totalSupply();
         vm.prank(address(property));
-        vm.expectRevert("Invalid supply change");
-        pool.onPropertyMint(supply);
+        vm.expectRevert("Invalid burn");
+        pool.onPropertyBurn(supply);
     }
 }

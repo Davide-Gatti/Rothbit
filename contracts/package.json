@@ -7,13 +7,13 @@
     "validate:upgrades": "node scripts/validate-upgrades.mjs",
     "setup:evm": "node scripts/setup-evm.mjs",
     "build": "forge build",
-    "check": "npm run build && npm run check:dao && npm test && npm run validate:upgrades",
-    "abi:dao": "node scripts/check-dao.mjs --write",
-    "check:dao": "node scripts/check-dao.mjs",
-    "deploy:dao:sepolia": "node scripts/deploy-dao-sepolia.mjs",
-    "sync:dao": "node scripts/sync-dao.mjs",
-    "verify:dao:sepolia": "node scripts/verify-dao-sepolia.mjs",
-    "check:dao:fork": "node scripts/check-dao-fork.mjs"
+    "check": "npm run build && npm run check:governance && npm test && npm run validate:upgrades",
+    "abi:governance": "node scripts/check-governance.mjs --write",
+    "check:governance": "node scripts/check-governance.mjs",
+    "deploy:governance:sepolia": "node scripts/deploy-governance-sepolia.mjs",
+    "sync:governance": "node scripts/sync-governance.mjs",
+    "verify:governance:sepolia": "node scripts/verify-governance-sepolia.mjs",
+    "check:governance:fork": "node scripts/check-governance-fork.mjs"
   },
   "devDependencies": {
     "@openzeppelin/upgrades-core": "1.46.0"

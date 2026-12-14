@@ -4,16 +4,32 @@ pragma solidity ^0.8.31;
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
-import {IPROP} from "./Interfaces/IPROP.sol";
 import {TokenFeeHistory} from "./TokenFeeHistory.sol";
 
 
+
+/// @dev Un decimo della supply, arrotondato per eccesso alla minima unità di Property.
+function mandateCollateral(uint supply) pure returns(uint) {
+    return supply / 10 + (supply % 10 == 0 ? 0 : 1);
+}
+
+
+interface IPROP {
+    function pool() external view returns(address);
+
+    /// @notice Restituisce il valore totale della supply nella scala in USD usata dalla pool.
+    function getValue() external view returns(uint256);
+
+    function updateValue(uint _value) external;
+
+    function getTAG() external view returns(string memory);
+}
 
 
 
 interface IPropertyCustody {
     function property() external view returns(address);
-    function dao() external view returns(address);
+    function governance() external view returns(address);
 }
 
 interface IPropertyPool {
@@ -72,6 +88,10 @@ contract Property is TokenFeeHistory, Ownable2Step, IPROP {
 
     event ValueUpdated(uint previousValue, uint newValue);
     address public custody;
+    address public expiringWallet;
+    uint48 public burnAt;
+
+    event ExpiredBalanceBurned(address indexed wallet, uint amount, uint remainingSupply);
     event CustodySet(address indexed custody);
     event PoolSet(address indexed pool);
 
@@ -166,18 +186,56 @@ contract Property is TokenFeeHistory, Ownable2Step, IPROP {
 
         require(custody == address(0) && pool != address(0), "Custody unavailable");
         require(IPropertyCustody(_custody).property() == address(this), "Wrong Property");
-        require(IPropertyCustody(_custody).dao().code.length != 0, "Missing DAO");
+        require(IPropertyCustody(_custody).governance().code.length != 0, "Missing Governance");
         custody = _custody;
         emit CustodySet(_custody);
     }
 
 
-    /// @notice La sola custodia elimina la quota base dal proprio saldo.
-    function burnExpiredBase() external {
+    /// @notice La Governance aggiorna il termine quando cambia il mandato o il successore.
+    function scheduleExpiry(address wallet, uint48 deadline) external {
+
+        require(msg.sender == IPropertyCustody(custody).governance(), "Only Governance");
+        require(wallet != custody && wallet != pool, "Invalid beneficiary");
+        require(burnAt == 0 || block.timestamp < burnAt, "Sync expired mandate");
+        require(wallet == address(0) ? deadline == 0 : deadline > block.timestamp, "Invalid deadline");
+        expiringWallet = wallet;
+        burnAt = deadline;
+    }
+
+
+    function pendingBurn() public view returns(uint) {
+
+        return burnAt != 0 && block.timestamp >= burnAt ? balanceOf(expiringWallet) : 0;
+    }
+
+
+    /// @notice La custodia può bruciare soltanto il saldo libero del mandato scaduto, una sola volta.
+    function burnExpiredBalance() external {
 
         require(msg.sender == custody, "Only custody");
-        uint previousSupply = totalSupply();
-        _burn(msg.sender, (previousSupply + 3) / 4);
-        IPropertyPool(pool).onPropertyBurn(previousSupply);
+        require(burnAt != 0 && block.timestamp >= burnAt, "Expiry pending");
+        address wallet = expiringWallet;
+        delete expiringWallet;
+        delete burnAt;
+
+        uint amount = balanceOf(wallet);
+        if (amount != 0) {
+
+            uint previousSupply = totalSupply();
+            _burn(wallet, amount);
+            IPropertyPool(pool).onPropertyBurn(previousSupply);
+        }
+        emit ExpiredBalanceBurned(wallet, amount, totalSupply());
+    }
+
+
+    /// @dev Tra la scadenza effettiva e la sincronizzazione il saldo da bruciare deve rimanere invariato.
+    function _update(address from, address to, uint amount) internal override {
+
+        if (amount != 0 && from != to && burnAt != 0 && block.timestamp >= burnAt) {
+            require(from != expiringWallet && to != expiringWallet, "Sync expired mandate");
+        }
+        super._update(from, to, amount);
     }
 }

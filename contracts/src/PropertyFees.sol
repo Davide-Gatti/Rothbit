@@ -8,83 +8,71 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 import {OwnableUpgradeable} from "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
-import {Checkpoints} from "@openzeppelin/contracts/utils/structs/Checkpoints.sol";
 
-import {IPropertySuspension} from "./DAO/AbstractDAO.sol";
-import {IPROP} from "./Tokens/Interfaces/IPROP.sol";
-import {BalanceHistory} from "./Tokens/BalanceHistory.sol";
+import {BeneficiaryRegistry} from "./BeneficiaryRegistry.sol";
+import {IPROP, mandateCollateral} from "./Tokens/Property.sol";
 import {ITokenFeeHistory} from "./Tokens/TokenFeeHistory.sol";
 
 
 
-interface IFeesProperty is IERC20Metadata, IPROP {
+interface IFeesToken is IERC20Metadata, IPROP {}
+
+interface IFeesProperty is IFeesToken {
     function custody() external view returns(address);
-    function burnExpiredBase() external;
+    function burnExpiredBalance() external;
+    function pendingBurn() external view returns(uint);
 }
-interface IFeesTAG is IFeesProperty {}
+
 
 
 interface IFeesPool {
 
     function TAG() external view returns(address);
+    function beneficiaryRegistry() external view returns(address);
 }
 
 
-interface IFeesDAO {
+interface IFeesGovernance {
 
-    /// @notice Restituisce l'indirizzo del token Property associato alla DAO.
+    /// @notice Restituisce l'indirizzo del token Property associato alla Governance.
     function property() external view returns(address);
 
-    /// @notice Restituisce la fonte che la DAO usa per verificare lo stato di sospensione.
-    function suspension() external view returns(address);
-
-    /// @notice Restituisce il contratto di custodia e riscossione associato alla DAO.
+    /// @notice Restituisce il contratto di custodia e riscossione associato alla Governance.
     function fees() external view returns(address);
+    function renewAfterPayment(address wallet) external returns(uint);
 }
-
-
-
-
-
 
 
 
 /// @notice Custodisce Property e incassa in USDT le commissioni del Beneficiario di un immobile.
-contract PropertyFees is IPropertySuspension, ReentrancyGuard, OwnableUpgradeable {
+contract PropertyFees is ReentrancyGuard, OwnableUpgradeable {
 
     using SafeERC20 for IERC20;
-    using Checkpoints for Checkpoints.Trace208;
-    using BalanceHistory for BalanceHistory.Trace;
 
 
 
+    uint public constant GRACE_PERIOD = 30 days;
     uint public constant ANNUAL_FEE_BPS = 600;
     uint private constant YEAR_BPS = 365 days * 10_000;
     uint private constant FEE_PRECISION = 10**18;
-    uint48 public constant TERMS_PERIOD = 30 days;
-    uint private constant MAX_PERIODS_PER_UPDATE = 24;
+    uint private constant MAX_CHANGES = 64;
 
     // Storage del proxy: non riordinare o cambiare tipo nelle implementazioni successive.
     IFeesProperty public property;
-    IFeesTAG public tag;
+    IFeesToken public tag;
     IERC20 public USDT;
     address public treasury;
-    uint private initialExtra;
 
-    address public dao;
-    address private observer; // Slot riservato per la compatibilità dello storage del proxy.
+    address public governance;
 
 
 
     struct Account {
 
         uint deposited;
-        uint lockedExtra;
-        uint lockedBase;
-        uint debt;          // Il debito in unità minime USDT è debt / (YEAR_BPS * FEE_PRECISION).
-        bool suspended;
-        uint depositedTAG;
-        uint lockedTAG;
+        uint locked;
+        uint debt;
+        uint liquidatableAt;
     }
 
 
@@ -98,7 +86,6 @@ contract PropertyFees is IPropertySuspension, ReentrancyGuard, OwnableUpgradeabl
         uint value;
         uint supply;
         uint rate;
-        uint tagUnitValue;
     }
 
 
@@ -107,44 +94,34 @@ contract PropertyFees is IPropertySuspension, ReentrancyGuard, OwnableUpgradeabl
 
         uint deposited;
         uint debtUSDT;
-        uint availableExtra;
-        uint availableBase;
-        uint lockedExtra;
-        uint lockedBase;
+        uint available;
+        uint locked;
         uint withdrawable;
         bool active;
-        bool suspended;
-        uint depositedTAG;
-        uint lockedTAG;
-        uint withdrawableTAG;
+        uint collateralUSDT;
+        uint remainingUSDT;
+        uint liquidatableAt;
     }
 
 
 
-    
     mapping(address => Account) private accounts;
-    mapping(address => Checkpoints.Trace208) private deposits;
-    mapping(address => Checkpoints.Trace208) private suspensionHistory;
 
-    bool private usesAverageBalances; // Slot riservato per la compatibilità dello storage del proxy.
-    uint48 public nextTermsAt;
-    mapping(address => BalanceHistory.Trace) private propertyCustody;
-    mapping(address => BalanceHistory.Trace) private tagCustody;
+    BeneficiaryRegistry public registry;
 
-
-    uint private initialSupply;
+    event RegistryLinked(address indexed registry);
 
     event Deposited(address indexed wallet, uint amount);
     event Paid(address indexed wallet, uint amount, uint remainingDebtUSDT);
+    event TreasuryChanged(address indexed previousTreasury, address indexed newTreasury);
     event Withdrawn(address indexed wallet, uint amount);
-    event TAGDeposited(address indexed wallet, uint amount);
-    event TAGWithdrawn(address indexed wallet, uint amount);
-    event Suspended(address indexed wallet, uint effectiveAt);
+    event GraceInherited(address indexed wallet, uint liquidatableAt);
+    event GraceStarted(address indexed wallet, uint effectiveAt, uint liquidatableAt);
+    event CollateralRebalanced(address indexed wallet, uint retained, uint excess);
+    event CollateralReassigned(address indexed previous, address indexed wallet, uint amountUSDT, uint remainingDebtUSDT);
     event Resumed(address indexed wallet, uint effectiveAt);
-    event DAOLinked(address indexed dao);
+    event GovernanceLinked(address indexed governance);
     event TermsObserved(address indexed wallet, uint value, uint supply, uint held);
-
-
 
 
 
@@ -156,12 +133,11 @@ contract PropertyFees is IPropertySuspension, ReentrancyGuard, OwnableUpgradeabl
 
 
 
-    /// @notice Configura una sola volta nel proxy il proprietario, i token, la tesoreria e il collaterale aggiuntivo minimo.
-    /// @param _minimumExtra Quota minima aggiuntiva espressa in unità minime di Property.
-    function initialize(address _property, address _usdt, address _treasury, uint _minimumExtra, address _owner) external initializer {
+    /// @notice Configura il proprietario, i token e la tesoreria.
+    function initialize(address _property, address _usdt, address _treasury, address _owner) external initializer {
 
         require(_property.code.length > 0 && _usdt.code.length > 0 && _property != _usdt, "Invalid fee tokens");
-        require(_treasury != address(0) && _treasury != address(this), "Invalid treasury");
+        updateTreasury(_treasury);
 
         property = IFeesProperty(_property);
         USDT = IERC20(_usdt);
@@ -170,7 +146,7 @@ contract PropertyFees is IPropertySuspension, ReentrancyGuard, OwnableUpgradeabl
         address pool = property.pool();
         require(pool.code.length > 0, "Invalid Property pool");
 
-        IFeesTAG poolTAG = IFeesTAG(IFeesPool(pool).TAG());
+        IFeesToken poolTAG = IFeesToken(IFeesPool(pool).TAG());
         require(
             address(poolTAG).code.length > 0 && address(poolTAG) != _property && address(poolTAG) != _usdt,
             "Invalid pool TAG"
@@ -181,45 +157,47 @@ contract PropertyFees is IPropertySuspension, ReentrancyGuard, OwnableUpgradeabl
 
         uint total = property.totalSupply();
         require(total > 1 && total <= type(uint64).max, "Invalid Property supply");
-        require(_minimumExtra > 0 && _minimumExtra <= total - (total + 3) / 4, "Invalid extra collateral");
-
         requireFeeHistory(_property);
         requireFeeHistory(address(poolTAG));
 
         __Ownable_init(_owner);
+    }
+
+
+
+    /// @notice Cambia il destinatario dei prossimi pagamenti, anche per debiti già maturati.
+    function setTreasury(address _treasury) external onlyOwner nonReentrant {
+
+        updateTreasury(_treasury);
+    }
+
+
+
+    function updateTreasury(address _treasury) private {
+
+        require(_treasury != address(0) && _treasury != address(this), "Invalid treasury");
+        emit TreasuryChanged(treasury, _treasury);
         treasury = _treasury;
-        initialExtra = _minimumExtra;
-        initialSupply = total;
     }
 
 
 
     function requireFeeHistory(address token) private view {
 
-        try ITokenFeeHistory(token).balanceIntegral(address(this), block.timestamp, block.timestamp) returns(BalanceHistory.Integral memory) {}
-        catch { revert("Missing token fee history"); }
+        try ITokenFeeHistory(token).feeTermsAt(address(this), block.timestamp) returns(ITokenFeeHistory.Terms memory terms) {
 
-        try ITokenFeeHistory(token).feeTermsBefore(block.timestamp + 1) returns(uint value, uint supply) {
-            require(value == IFeesProperty(token).getValue() && supply == IERC20(token).totalSupply(), "Invalid token fee history");
+            require(terms.value == IFeesToken(token).getValue() && terms.supply == IERC20(token).totalSupply()
+                && terms.balance == IERC20(token).balanceOf(address(this)) && terms.until > block.timestamp, "Invalid token fee history");
         } catch { revert("Missing token fee history"); }
     }
 
 
 
-
-
-    /// @notice Riserva la funzione alla DAO collegata.
-    modifier onlyDAO() {
-        require(msg.sender == dao, "Only fee DAO");
+    /// @notice Riserva la funzione alla Governance collegata.
+    modifier onlyGovernance() {
+        require(msg.sender == governance, "Only fee Governance");
         _;
     }
-
-
-
-
-
-
-
 
 
 
@@ -231,64 +209,91 @@ contract PropertyFees is IPropertySuspension, ReentrancyGuard, OwnableUpgradeabl
 
 
 
-    /// @notice Il proprietario collega una sola volta una DAO che usa questa custodia.
-    function setDAO(address _dao) external onlyOwner {
+    /// @notice Il proprietario collega una sola volta un contratto Governance che usa questa custodia.
+    function setGovernance(address _governance) external onlyOwner {
 
-        require(dao == address(0) && _dao.code.length > 0, "Invalid fee DAO");
+        require(governance == address(0) && _governance.code.length > 0, "Invalid fee Governance");
 
-        IFeesDAO candidate = IFeesDAO(_dao);
+        IFeesGovernance candidate = IFeesGovernance(_governance);
         require(candidate.property() == address(property), "Fees Property mismatch");
-        require(candidate.suspension() == address(this) && candidate.fees() == address(this), "Invalid fee DAO");
+        require(candidate.fees() == address(this), "Invalid fee Governance");
 
-        dao = _dao;
-        emit DAOLinked(_dao);
+        governance = _governance;
+        emit GovernanceLinked(_governance);
     }
 
 
 
-    function baseCollateral() public view returns(uint) {
-        return (property.totalSupply() + 3) / 4;
+    /// @notice Collega una volta il registro comune e registra anche un mandato già in corso dopo un upgrade.
+    function linkRegistry() external {
+
+        require(msg.sender == IFeesPool(property.pool()).beneficiaryRegistry(), "Only pool registry");
+        BeneficiaryRegistry _registry = BeneficiaryRegistry(msg.sender);
+
+        require(address(registry) == address(0) && property.custody() == address(this), "Registry unavailable");
+        require(_registry.category(address(this)) == keccak256(bytes(property.getTAG())), "Unregistered custody");
+        registry = _registry;
+        if (mandate.endsAt > block.timestamp) registry.assign(mandate.wallet, mandate.endsAt);
+        emit RegistryLinked(address(_registry));
     }
 
 
-    function minimumExtra() public view returns(uint) {
-        return Math.mulDiv(initialExtra, property.totalSupply(), initialSupply, Math.Rounding.Ceil);
+
+    function collateral() public view returns(uint) {
+        return mandateCollateral(property.totalSupply());
     }
 
 
-    function canStartMandate(address wallet) public view returns(bool) {
+    function funded(address wallet) private view returns(bool) {
 
         Account storage account = accounts[wallet];
-        return mandate.wallet == address(0) && property.custody() == address(this)
-            && account.debt == 0 && account.deposited >= baseCollateral() + minimumExtra();
+        return wallet != address(0) && mandate.wallet == address(0) && address(registry) != address(0)
+            && account.debt == 0 && account.deposited >= collateral();
     }
 
 
-    function startMandate(address wallet, uint expiration) external onlyDAO {
+    function startMandate(address wallet, uint expiration) external onlyGovernance nonReentrant {
 
-        require(wallet != address(0) && canStartMandate(wallet), "Mandate funding unavailable");
+        require(funded(wallet), "Mandate funding unavailable");
         start(wallet, expiration);
     }
 
 
     function start(address wallet, uint expiration) private {
 
+        registry.assign(wallet, expiration);
+        Account storage account = accounts[wallet];
+        uint excess = account.deposited - collateral();
+        if (excess != 0) {
+
+            account.deposited -= excess;
+            IERC20(address(property)).safeTransfer(wallet, excess);
+            emit Withdrawn(wallet, excess);
+        }
+
         Mandate memory current;
         current.wallet = wallet;
         current.endsAt = expiration;
         current.updatedAt = SafeCast.toUint48(block.timestamp);
-        updateTerms(current, block.timestamp, false);
+        (, uint held) = termsFor(current, accounts[wallet]);
+        emit TermsObserved(wallet, current.value, current.supply, held);
         mandate = current;
-        nextTermsAt = SafeCast.toUint48(block.timestamp + TERMS_PERIOD);
-        recordStatus(wallet, block.timestamp, accounts[wallet].suspended ? Status.Suspended : Status.NotSuspended);
+        if (account.liquidatableAt != 0) emit GraceInherited(wallet, account.liquidatableAt);
     }
 
 
-    function renew(address wallet, uint expiration, uint maxUSDT) external onlyDAO nonReentrant {
+    function renew(address wallet, uint expiration, uint maxUSDT) external onlyGovernance nonReentrant {
 
         require(wallet == mandate.wallet && block.timestamp < mandate.endsAt, "Inactive mandate");
         checkpoint();
         clearDebt(wallet, maxUSDT);
+        extendMandate(wallet, expiration);
+    }
+
+
+    function extendMandate(address wallet, uint expiration) private {
+
+        registry.assign(wallet, expiration);
         mandate.endsAt = expiration;
     }
 
@@ -301,148 +306,140 @@ contract PropertyFees is IPropertySuspension, ReentrancyGuard, OwnableUpgradeabl
     }
 
 
-    function endMandate(address wallet) external onlyDAO {
-        close(wallet);
+    function endMandate(address wallet) external onlyGovernance nonReentrant {
+
+        checkpoint();
+        if (block.timestamp < mandate.endsAt) require(accounts[wallet].liquidatableAt == 0, "Full payment required");
+        release(wallet);
     }
 
 
-    function close(address wallet) private {
+    function release(address wallet) private {
 
         require(wallet != address(0) && wallet == mandate.wallet, "Invalid mandate end");
-        mandate.endsAt = Math.min(mandate.endsAt, block.timestamp);
-        checkpoint();
-        recordStatus(wallet, mandate.endsAt, Status.Unknown);
+        registry.release(wallet);
         delete mandate;
-        delete nextTermsAt;
     }
 
 
-    function expire(address wallet) external onlyDAO nonReentrant {
+    function expire(address wallet) external onlyGovernance nonReentrant {
 
-        require(block.timestamp >= mandate.endsAt, "Active mandate");
-        close(wallet);
-        Account storage account = accounts[wallet];
-        account.deposited -= baseCollateral();
-        account.lockedBase = 0;
-        recordDeposit(wallet, account.deposited);
-        property.burnExpiredBase();
+        require(wallet == mandate.wallet && block.timestamp >= mandate.endsAt, "Active mandate");
+        checkpoint();
+        // La garanzia resta vincolata fino al pagamento. Il registro libera già il wallet alla scadenza.
+        property.burnExpiredBalance();
     }
 
 
-    /// @dev La successione comprende tutti i depositi. Il trasferimento ordinario lascia le eccedenze al cedente.
-    function moveMandate(address from, address to, uint expiration, bool inherited, uint maxUSDT) external onlyDAO nonReentrant {
+    /// @notice Prezzo, deposito richiesto ed eccedenza, anche prima della sincronizzazione del burn.
+    function takeoverQuote() public view returns(uint priceUSDT, uint retained, uint excess) {
 
-        close(from);
+        uint deposited = accounts[mandate.wallet].deposited;
+        if (deposited == 0) return (0, 0, 0);
+
+        uint supply = property.totalSupply() - property.pendingBurn();
+        retained = mandateCollateral(supply);
+        excess = deposited - retained;
+        uint value = property.getValue();
+        if (block.timestamp < mandate.endsAt) value = feeValue(value);
+        priceUSDT = Math.mulDiv(deposited, value, supply, Math.Rounding.Ceil);
+    }
+
+
+    /// @dev Solo la successione ordinaria conserva il debito e la decorrenza della tolleranza.
+    function moveMandate(address from, address to, uint expiration, bool inherited, uint maxUSDT) external onlyGovernance nonReentrant {
+
+        checkpoint();
+        release(from);
         Account storage previous = accounts[from];
         Account storage recipient = accounts[to];
-        uint amount = baseCollateral() + minimumExtra();
-
+        require(recipient.debt == 0, "Recipient debt");
         if (inherited) {
-            amount = previous.deposited;
-            recipient.depositedTAG += previous.depositedTAG;
-            recipient.lockedTAG += previous.lockedTAG;
-            recipient.debt += previous.debt;
-            recipient.suspended = recipient.suspended || previous.suspended;
-            // I blocchi di eventuali mandati precedenti del destinatario restano fuori dalla nuova base.
-            recipient.lockedExtra += recipient.lockedBase + previous.lockedExtra;
-            recipient.lockedBase = previous.lockedBase;
-            delete accounts[from];
-            tagCustody[from].record(0);
-            tagCustody[to].record(recipient.depositedTAG);
-        } else {
-            require(recipient.debt == 0, "Recipient debt");
-            clearDebt(from, maxUSDT);
-            previous.deposited -= amount;
-        }
-        recipient.deposited += amount;
-        recordDeposit(from, previous.deposited);
-        recordDeposit(to, recipient.deposited);
+
+            recipient.debt = previous.debt;
+            recipient.locked = previous.locked;
+            recipient.liquidatableAt = previous.liquidatableAt;
+        } else clearDebt(from, maxUSDT);
+
+        recipient.deposited += previous.deposited;
+        delete accounts[from];
         start(to, expiration);
     }
 
 
-    /// @notice Chiunque può contabilizzare i periodi chiusi, fino a 24 per chiamata.
-    function refreshTerms() external {
 
-        settle(MAX_PERIODS_PER_UPDATE);
+    /// @notice Il subentrante paga la garanzia alla tesoreria. Gli arretrati eccedenti restano al cedente.
+    function liquidate(address from, address to, uint expiration, uint maxUSDT) external onlyGovernance nonReentrant {
+
+        require(from != to && from == mandate.wallet, "Inactive mandate");
+        checkpoint();
+        Account storage previous = accounts[from];
+        if (block.timestamp < mandate.endsAt) {
+            require(previous.liquidatableAt != 0 && block.timestamp >= previous.liquidatableAt, "Not liquidatable");
+        }
+        require(accounts[to].debt == 0, "Recipient debt");
+
+        (uint amount, uint retained, uint excess) = takeoverQuote();
+        require(amount > 0 && amount <= maxUSDT, "Price exceeds limit");
+        release(from);
+        accounts[to].deposited += previous.deposited;
+        uint residual = Math.saturatingSub(previous.debt, Math.saturatingMul(amount, YEAR_BPS * FEE_PRECISION));
+        delete accounts[from];
+        accounts[from].debt = residual;
+
+        start(to, expiration);
+        payTreasury(to, amount);
+        emit CollateralRebalanced(to, retained, excess);
+        emit CollateralReassigned(from, to, amount, debtUSDT(residual));
+    }
+
+
+    /// @notice Avanza di un gruppo di variazioni. Restituisce true quando il debito è aggiornato.
+    function refreshTerms() external returns(bool) {
+
+        return settle();
     }
 
 
 
-    /// @dev Alla chiusura del periodo legge valore e supply storici prima del confine.
-    function termsFor(Mandate memory current, uint timestamp, bool historical) private view returns(uint held) {
+    /// @dev Il deposito del Beneficiario rimane costante per l'intero mandato.
+    function termsFor(Mandate memory current, Account memory account) private view returns(uint until, uint held) {
 
-        uint value;
-        uint supply;
-        if (historical) (value, supply) = ITokenFeeHistory(address(property)).feeTermsBefore(timestamp);
-        else (value, supply) = (property.getValue(), property.totalSupply());
+        ITokenFeeHistory.Terms memory asset = ITokenFeeHistory(address(property)).feeTermsAt(current.wallet, current.updatedAt);
+        require(asset.value > 0 && asset.supply > 0, "Invalid Property valuation");
+        current.value = feeValue(asset.value);
+        current.supply = SafeCast.toUint64(asset.supply);
+        held = Math.min(asset.balance + account.deposited, asset.supply);
 
-        current.value = feeValue(value);
-        current.supply = SafeCast.toUint64(supply);
-        require(value > 0 && supply > 0, "Invalid Property valuation");
-
-        address wallet = current.wallet;
-        held = Math.min(averageBalance(address(property), propertyCustody[wallet], wallet, timestamp), supply);
-
-        uint propertyRate = Math.mulDiv(ANNUAL_FEE_BPS * current.value, (supply - held) * FEE_PRECISION, supply);
-        current.rate = Math.saturatingSub(propertyRate, tagDiscount(current, timestamp, historical));
+        uint rate = Math.mulDiv(ANNUAL_FEE_BPS * current.value, (asset.supply - held) * FEE_PRECISION, asset.supply);
+        (uint discount, uint change) = tagDiscount(current);
+        current.rate = Math.saturatingSub(rate, discount);
+        until = Math.min(asset.until, change);
+        require(until > current.updatedAt, "Invalid fee history");
     }
 
 
 
-    function tagDiscount(Mandate memory current, uint timestamp, bool historical) private view returns(uint) {
+    function tagDiscount(Mandate memory current) private view returns(uint discount, uint until) {
 
-        uint value;
-        uint supply;
-        if (historical) (value, supply) = ITokenFeeHistory(address(tag)).feeTermsBefore(timestamp);
-        else (value, supply) = (tag.getValue(), tag.totalSupply());
+        ITokenFeeHistory.Terms memory asset = ITokenFeeHistory(address(tag)).feeTermsAt(current.wallet, current.updatedAt);
+        if (asset.supply == 0) return (0, asset.until);
 
-        current.tagUnitValue = 0;
-        if (supply == 0) return 0;
+        uint scaledValue = feeValue(asset.value) * FEE_PRECISION;
+        (uint liquid, uint change) = registry.feeBalanceAt(address(tag), current.wallet, current.updatedAt);
 
-        uint scaledValue = feeValue(value) * FEE_PRECISION;
-        current.tagUnitValue = scaledValue / supply;
-
-        address wallet = current.wallet;
-        uint held = averageBalance(address(tag), tagCustody[wallet], wallet, timestamp);
-
-        return Math.mulDiv(Math.min(held, supply), scaledValue * ANNUAL_FEE_BPS, supply);
+        uint held = Math.min(asset.balance + liquid, asset.supply);
+        discount = Math.mulDiv(held, scaledValue * ANNUAL_FEE_BPS, asset.supply);
+        until = Math.min(asset.until, change);
     }
 
 
 
     function feeValue(uint value) private pure returns(uint) {
 
-        // Un valore storico oltre la precisione contabile non deve bloccare i periodi successivi.
+        // Un valore storico oltre la precisione contabile non deve bloccare la contabilizzazione.
         return Math.min(value, type(uint128).max);
     }
-
-
-
-    function averageBalance(address token, BalanceHistory.Trace storage custody, address wallet, uint timestamp) private view returns(uint) {
-
-        uint from = Math.saturatingSub(timestamp, TERMS_PERIOD);
-        return BalanceHistory.average(
-            ITokenFeeHistory(token).balanceIntegral(wallet, from, timestamp),
-            custody.integral(from, timestamp),
-            TERMS_PERIOD
-        );
-    }
-
-
-
-    function updateTerms(Mandate memory current, uint timestamp, bool historical) private {
-
-        uint held = termsFor(current, timestamp, historical);
-        emit TermsObserved(current.wallet, current.value, current.supply, held);
-    }
-
-
-
-
-
-
-
 
 
 
@@ -458,36 +455,16 @@ contract PropertyFees is IPropertySuspension, ReentrancyGuard, OwnableUpgradeabl
     /// @param amount Importo da attribuire al depositante in unità minime di Property.
     function deposit(uint amount) external nonReentrant {
 
-        require(dao != address(0), "Fees not linked");
+        require(governance != address(0), "Fees not linked");
         require(amount > 0, "Amount must be > 0");
 
-        checkpoint();
-
         Account storage account = accounts[msg.sender];
+        require(msg.sender != mandate.wallet && account.deposited + amount <= collateral(), "Fixed collateral");
         account.deposited += amount;
-        recordDeposit(msg.sender, account.deposited);
 
         transferIn(IERC20(address(property)), msg.sender, amount);
 
         emit Deposited(msg.sender, amount);
-    }
-
-
-
-
-
-    /// @notice Deposita il TAG della pool collegata come garanzia aggiuntiva.
-    function depositTAG(uint amount) external nonReentrant {
-
-        require(dao != address(0), "Fees not linked");
-        require(amount > 0, "Amount must be > 0");
-
-        checkpoint();
-        accounts[msg.sender].depositedTAG += amount;
-        tagCustody[msg.sender].record(accounts[msg.sender].depositedTAG);
-        transferIn(tag, msg.sender, amount);
-
-        emit TAGDeposited(msg.sender, amount);
     }
 
 
@@ -499,34 +476,19 @@ contract PropertyFees is IPropertySuspension, ReentrancyGuard, OwnableUpgradeabl
 
 
 
-    /// @notice Restituisce il deposito attribuito al portafoglio alla fine di un blocco passato.
-    function depositedAt(address wallet, uint snapshotBlock) external view returns(uint) {
-
-        require(snapshotBlock < block.number, "Block not yet historical");
-        return deposits[wallet].upperLookupRecent(SafeCast.toUint48(snapshotBlock));
-    }
-
-
-
-    /// @notice Registra il saldo totale in deposito nel blocco corrente per gli snapshot della DAO.
-    function recordDeposit(address wallet, uint amount) private {
-
-        deposits[wallet].push(SafeCast.toUint48(block.number), SafeCast.toUint208(amount));
-        propertyCustody[wallet].record(amount);
-    }
-
-
-
-
-
     /// @notice Incassa in USDT al massimo l'importo indicato dal portafoglio.
-    /// @dev Il saldo integrale libera i token bloccati per debito e chiude l'eventuale sospensione del mandato attivo.
+    /// @dev Ogni pagamento riuscito del Beneficiario rinnova il mandato in corso, anche se resta debito.
     /// @return amount Importo effettivamente versato alla tesoreria in unità minime di USDT.
     function pay(uint maxUSDT) external nonReentrant returns(uint amount) {
 
-        checkpoint();
+        if (msg.sender == mandate.wallet) checkpoint();
+        amount = collect(msg.sender, maxUSDT);
 
-        return collect(msg.sender, maxUSDT);
+        if (msg.sender == mandate.wallet && block.timestamp < mandate.endsAt) {
+
+            uint expiration = IFeesGovernance(governance).renewAfterPayment(msg.sender);
+            extendMandate(msg.sender, expiration);
+        }
     }
 
 
@@ -540,47 +502,41 @@ contract PropertyFees is IPropertySuspension, ReentrancyGuard, OwnableUpgradeabl
         uint credit = amount * YEAR_BPS * FEE_PRECISION;
         if (credit >= account.debt) {
 
-            account.debt = 0;
-            account.lockedExtra = 0;
-            account.lockedBase = 0;
-            account.lockedTAG = 0;
-
-            if (account.suspended && mandate.wallet == wallet && block.timestamp < mandate.endsAt) {
-
-                recordStatus(wallet, block.timestamp, Status.NotSuspended);
+            if (account.liquidatableAt != 0 && mandate.wallet == wallet && block.timestamp < mandate.endsAt)
                 emit Resumed(wallet, block.timestamp);
-            }
-
-            account.suspended = false;
+            account.debt = 0;
+            account.locked = 0;
+            account.liquidatableAt = 0;
 
         } else {
 
+            require(account.liquidatableAt == 0 || wallet != mandate.wallet || block.timestamp >= mandate.endsAt, "Full payment required");
             account.debt -= credit;
+            if (wallet == mandate.wallet) account.locked = lockedAmount(account, mandate);
         }
 
+        payTreasury(wallet, amount);
+        emit Paid(wallet, amount, debtUSDT(account.debt));
+    }
+
+
+    function payTreasury(address wallet, uint amount) private {
 
         transferIn(USDT, wallet, amount);
         uint treasuryBalance = USDT.balanceOf(treasury);
         USDT.safeTransfer(treasury, amount);
         require(USDT.balanceOf(treasury) == treasuryBalance + amount, "Incorrect treasury credit");
-
-        emit Paid(wallet, amount, debtUSDT(account.debt));
     }
-
-
 
 
 
     /// @notice Restituisce la quota ritirabile al portafoglio che l'ha depositata.
     function withdraw(uint amount) external nonReentrant {
 
-        checkpoint();
-
         Account storage account = accounts[msg.sender];
         require(amount > 0 && amount <= withdrawable(account, mandate.wallet == msg.sender), "Collateral unavailable");
 
         account.deposited -= amount;
-        recordDeposit(msg.sender, account.deposited);
 
         IERC20(address(property)).safeTransfer(msg.sender, amount);
 
@@ -589,38 +545,9 @@ contract PropertyFees is IPropertySuspension, ReentrancyGuard, OwnableUpgradeabl
 
 
 
-    /// @notice Restituisce i TAG disponibili al portafoglio che li ha depositati.
-    function withdrawTAG(uint amount) external nonReentrant {
+    function withdrawable(Account memory account, bool active) private pure returns(uint) {
 
-        checkpoint();
-        Account storage account = accounts[msg.sender];
-        uint available = withdrawableTAG(account, mandate.wallet == msg.sender);
-        require(amount > 0 && amount <= available, "TAG unavailable");
-
-        account.depositedTAG -= amount;
-        tagCustody[msg.sender].record(account.depositedTAG);
-        IERC20(tag).safeTransfer(msg.sender, amount);
-
-        emit TAGWithdrawn(msg.sender, amount);
-    }
-
-
-
-    /// @notice Calcola quanto il portafoglio può ritirare in base al mandato e ai blocchi per debito.
-    /// @dev Durante il mandato il ritiro richiede debito zero e lascia entrambe le quote minime in custodia.
-    function withdrawable(Account memory account, bool active) private view returns(uint) {
-
-        if (active && block.timestamp >= mandate.endsAt) return 0;
-        if (!active) return account.deposited - account.lockedExtra - account.lockedBase;
-        return account.debt == 0 ? account.deposited - baseCollateral() - minimumExtra() : 0;
-    }
-
-
-
-    function withdrawableTAG(Account memory account, bool active) private view returns(uint) {
-
-        if (active && (account.debt != 0 || block.timestamp >= mandate.endsAt)) return 0;
-        return account.depositedTAG - account.lockedTAG;
+        return active ? 0 : account.deposited - account.locked;
     }
 
 
@@ -635,16 +562,9 @@ contract PropertyFees is IPropertySuspension, ReentrancyGuard, OwnableUpgradeabl
 
 
 
-
-
-
-
-
-
-
     //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-        // 𝘿𝙚𝙗𝙞𝙩𝙤 𝙚 𝙨𝙤𝙨𝙥𝙚𝙣𝙨𝙞𝙤𝙣𝙚
+        // 𝘿𝙚𝙗𝙞𝙩𝙤 𝙚 𝙡𝙞𝙦𝙪𝙞𝙙𝙖𝙯𝙞𝙤𝙣𝙚
 
     //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
@@ -653,44 +573,24 @@ contract PropertyFees is IPropertySuspension, ReentrancyGuard, OwnableUpgradeabl
     /// @notice Mostra la posizione aggiornata al tempo corrente anche senza transazioni di aggiornamento.
     function position(address wallet) external view returns(Position memory result) {
 
-        (Account memory account, bool active) = projectedAccount(wallet);
-        uint base = Math.min(Math.max(baseCollateral(), account.lockedBase), account.deposited);
-
-        // Dopo la fine del mandato un ritiro libero può ridurre il saldo sotto il minimo attivo.
-        base = Math.min(base, account.deposited - account.lockedExtra);
+        Mandate memory current = mandate;
+        bool held = wallet != address(0) && wallet == current.wallet;
+        Account memory account = accounts[wallet];
+        if (held) advance(current, account, Math.min(block.timestamp, current.endsAt), type(uint).max);
 
         result.deposited = account.deposited;
         result.debtUSDT = debtUSDT(account.debt);
-        result.availableBase = base - account.lockedBase;
-        result.availableExtra = account.deposited - base - account.lockedExtra;
-        result.lockedExtra = account.lockedExtra;
-        result.lockedBase = account.lockedBase;
-        result.withdrawable = withdrawable(account, active);
-        result.active = active && block.timestamp < mandate.endsAt;
-        result.suspended = result.active && account.suspended;
-        result.depositedTAG = account.depositedTAG;
-        result.lockedTAG = account.lockedTAG;
-        result.withdrawableTAG = withdrawableTAG(account, active);
-    }
+        result.available = account.deposited - account.locked;
+        result.locked = account.locked;
+        result.withdrawable = withdrawable(account, held);
+        result.active = held && block.timestamp < current.endsAt;
+        if (result.active) {
 
-
-
-
-
-    /// @notice Legge lo stato durante un mandato, compresa la soglia raggiunta senza transazioni.
-    /// @dev Restituisce Unknown per un immobile diverso, per una data futura o per un istante senza mandato del portafoglio.
-    function statusAt(address _property, address wallet, uint timestamp) external view override returns(Status) {
-
-        if (_property != address(property) || wallet == address(0) || timestamp > block.timestamp) return Status.Unknown;
-
-        Mandate memory current = mandate;
-        if (wallet == current.wallet && timestamp >= current.updatedAt) {
-            if (timestamp >= current.endsAt) return Status.Unknown;
-            Account memory account = projectAt(current, timestamp);
-            return account.suspended ? Status.Suspended : Status.NotSuspended;
+            uint value = coverage(current, account.deposited);
+            result.collateralUSDT = debtUSDT(value);
+            result.remainingUSDT = debtUSDT(Math.saturatingSub(value, account.debt));
+            result.liquidatableAt = account.liquidatableAt;
         }
-
-        return Status(suspensionHistory[wallet].upperLookupRecent(SafeCast.toUint48(timestamp)));
     }
 
 
@@ -698,164 +598,87 @@ contract PropertyFees is IPropertySuspension, ReentrancyGuard, OwnableUpgradeabl
     /// @notice Registra il debito maturato e aggiorna i blocchi fino all'istante corrente o alla cessazione.
     function checkpoint() private {
 
-        require(settle(184), "Refresh pending fee periods");
+        require(settle(), "Refresh pending fee changes");
     }
 
 
 
-    function settle(uint limit) private returns(bool) {
-
-        if (mandate.wallet == address(0)) return true;
-
-        uint until = Math.min(block.timestamp, mandate.endsAt);
-        uint processed;
-        while (nextTermsAt <= until && nextTermsAt != mandate.endsAt) {
-            if (processed == limit) return false;
-
-            uint boundary = nextTermsAt;
-            accrueUntil(boundary);
-            Mandate memory current = mandate;
-            updateTerms(current, boundary, true);
-            mandate = current;
-
-            Account memory account = accounts[current.wallet];
-            applyCoverage(current.wallet, account, account.debt, boundary, 0);
-            nextTermsAt = SafeCast.toUint48(boundary + TERMS_PERIOD);
-            processed++;
-        }
-
-        accrueUntil(until);
-        return true;
-    }
-
-
-
-    function accrueUntil(uint until) private {
+    function settle() private returns(bool) {
 
         Mandate memory current = mandate;
+        if (current.wallet == address(0)) return true;
+
         Account memory account = accounts[current.wallet];
-        uint previousDebt = account.debt;
-        account.debt += current.rate * (until - current.updatedAt);
-        mandate.updatedAt = SafeCast.toUint48(until);
+        uint until = Math.min(block.timestamp, current.endsAt);
+        uint deadline = account.liquidatableAt;
+        advance(current, account, until, MAX_CHANGES);
+        if (deadline == 0 && account.liquidatableAt != 0) {
 
-        applyCoverage(current.wallet, account, previousDebt, current.updatedAt, current.rate);
-    }
-
-
-
-    /// @notice Calcola la posizione e lo stato del mandato al tempo corrente senza scrivere nello storage.
-    function projectedAccount(address wallet) private view returns(Account memory account, bool active) {
-
-        account = accounts[wallet];
-        Mandate memory current = mandate;
-        if (wallet == address(0) || wallet != current.wallet) return (account, false);
-
-        return (projectAt(current, block.timestamp), true);
-    }
-
-
-
-    /// @dev La proiezione riproduce gli stessi periodi e blocchi della contabilizzazione.
-    function projectAt(Mandate memory current, uint timestamp) private view returns(Account memory account) {
-
-        timestamp = Math.min(timestamp, current.endsAt);
-        account = accounts[current.wallet];
-        uint boundary = nextTermsAt;
-        while (boundary <= timestamp && boundary < current.endsAt) {
-            account.debt += current.rate * (boundary - current.updatedAt);
-            coverDebt(account, current);
-            current.updatedAt = SafeCast.toUint48(boundary);
-
-            termsFor(current, boundary, true);
-            coverDebt(account, current);
-            boundary += TERMS_PERIOD;
+            emit GraceStarted(current.wallet, account.liquidatableAt - GRACE_PERIOD, account.liquidatableAt);
         }
 
-        account.debt += current.rate * (timestamp - current.updatedAt);
-        coverDebt(account, current);
+        mandate = current;
+        accounts[current.wallet] = account;
+        return current.updatedAt == until;
     }
 
 
 
-    /// @notice Registra i token bloccati e l'istante in cui il Beneficiario ha esaurito la quota aggiuntiva.
-    /// @dev Se la soglia è stata superata tra due operazioni, ricostruisce il primo secondo in cui è stata raggiunta.
-    function applyCoverage(address wallet, Account memory account, uint previousDebt, uint from, uint rate) private {
+    /// @dev Stesso calcolo per le letture e per le scritture. Ogni tariffa vale fino al prossimo movimento.
+    function advance(Mandate memory current, Account memory account, uint until, uint limit) private view {
 
-        bool wasSuspended = account.suspended;
-        uint thresholdUnits = account.deposited - (mandate.supply + 3) / 4 + account.lockedBase;
-        coverDebt(account, mandate);
+        while (current.updatedAt < until && limit != 0) {
 
-        if (!wasSuspended && account.suspended) {
-            // L'arrotondamento per eccesso esaurisce l'extra oltre l'ultima unità ancora libera.
-            uint threshold = Math.mulDiv(thresholdUnits - 1, coverageDenominator(mandate.value), mandate.supply) + 1;
-            uint tagCoverage = Math.saturatingMul(account.depositedTAG, mandate.tagUnitValue * YEAR_BPS);
-            threshold = Math.saturatingAdd(threshold, tagCoverage);
-
-            uint effectiveAt = from;
-            if (rate != 0 && threshold > previousDebt) {
-                effectiveAt += Math.ceilDiv(threshold - previousDebt, rate);
-            }
-
-            if (mandate.endsAt == 0 || effectiveAt < mandate.endsAt) {
-                recordStatus(wallet, effectiveAt, Status.Suspended);
-                emit Suspended(wallet, effectiveAt);
-            }
+            (uint change,) = termsFor(current, account);
+            uint end = Math.min(change, until);
+            accrue(current, account, end);
+            current.updatedAt = SafeCast.toUint48(end);
+            if (change > until) return;
+            limit--;
         }
 
-        accounts[wallet] = account;
-    }
+        if (current.updatedAt == until && until < current.endsAt) {
 
-
-
-    /// @notice Usa i TAG depositati prima della quota aggiuntiva e della quota base in Property.
-    /// @dev I blocchi già maturati contribuiscono alla copertura e restano fino al saldo.
-    function coverDebt(Account memory account, Mandate memory current) private pure {
-
-        uint extra = account.deposited - (current.supply + 3) / 4;
-        uint denominator = coverageDenominator(current.value);
-        uint alreadyLocked = account.lockedExtra + account.lockedBase;
-        uint propertyCoverage = Math.mulDiv(alreadyLocked, denominator, current.supply);
-        uint tagUnitDebt = current.tagUnitValue * YEAR_BPS;
-        uint lockedTAGValue = Math.saturatingMul(account.lockedTAG, tagUnitDebt);
-        uint remaining = Math.saturatingSub(Math.saturatingSub(account.debt, propertyCoverage), lockedTAGValue);
-
-        if (tagUnitDebt > 0 && remaining > 0) {
-            uint newLockedTAG = Math.min(account.depositedTAG - account.lockedTAG, Math.ceilDiv(remaining, tagUnitDebt));
-            account.lockedTAG += newLockedTAG;
-            remaining = Math.saturatingSub(remaining, Math.saturatingMul(newLockedTAG, tagUnitDebt));
+            termsFor(current, account);
+            accrue(current, account, until);
         }
-
-        if (remaining > 0) {
-            uint required = Math.min(
-                account.deposited, Math.mulDiv(remaining + propertyCoverage, current.supply, denominator, Math.Rounding.Ceil)
-            );
-            uint additional = required - alreadyLocked;
-            uint fromExtra = Math.min(additional, extra - account.lockedExtra);
-
-            account.lockedExtra += fromExtra;
-            account.lockedBase += additional - fromExtra;
-        }
-
-        if (account.lockedExtra == extra) account.suspended = true;
     }
 
 
 
-    /// @notice Restituisce il denominatore che converte il debito interno in unità minime di Property.
-    function coverageDenominator(uint value) private pure returns(uint) {
-        return value * YEAR_BPS * FEE_PRECISION;
+    /// @dev La soglia usa la precisione interna del debito. Una rivalutazione può esaurire la copertura all'inizio del tratto.
+    function accrue(Mandate memory current, Account memory account, uint end) private pure {
+
+        uint beforeDebt = account.debt;
+        account.debt += current.rate * (end - current.updatedAt);
+        account.locked = lockedAmount(account, current);
+        if (account.liquidatableAt != 0) return;
+
+        uint threshold = coverage(current, account.deposited);
+        if (account.debt < threshold) return;
+        uint at = current.updatedAt;
+        if (threshold > beforeDebt) at += Math.ceilDiv(threshold - beforeDebt, current.rate);
+        if (at < current.endsAt) account.liquidatableAt = at + GRACE_PERIOD;
     }
+
+
+    function coverage(Mandate memory current, uint amount) private pure returns(uint) {
+
+        return Math.mulDiv(amount, current.value * YEAR_BPS * FEE_PRECISION, current.supply, Math.Rounding.Ceil);
+    }
+
+
+    function lockedAmount(Account memory account, Mandate memory current) private pure returns(uint) {
+
+        return Math.min(account.deposited, Math.mulDiv(
+            account.debt, current.supply, current.value * YEAR_BPS * FEE_PRECISION, Math.Rounding.Ceil
+        ));
+    }
+
 
 
     /// @notice Converte il debito interno in unità minime di USDT, arrotondando per eccesso.
     function debtUSDT(uint debt) private pure returns(uint) {
         return Math.ceilDiv(debt, YEAR_BPS * FEE_PRECISION);
-    }
-
-
-    /// @notice Registra lo stato di sospensione del portafoglio con il suo timestamp di decorrenza.
-    function recordStatus(address wallet, uint timestamp, Status status) private {
-
-        suspensionHistory[wallet].push(SafeCast.toUint48(timestamp), uint208(status));
     }
 }

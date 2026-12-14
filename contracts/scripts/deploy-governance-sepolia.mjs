@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import { existsSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
 import { Contract, ContractFactory, Interface, id, keccak256 } from 'ethers';
-import { artifact, connect, read } from './dao-sepolia.mjs';
+import { artifact, connect, read } from './governance-sepolia.mjs';
 
 
 // Solo fixture Sepolia. Il token di prova ha mint libero.
 async function integration() {
 
     const { provider, owner, category, send, confirm } = await connect();
-    const file = '.deploy/sepolia/dao-v2.json';
-    const deed = 'Rothbit DAO V2 Sepolia integration test';
+    const file = '.deploy/sepolia/governance-v3.json';
+    const deed = 'Rothbit Governance V3 Sepolia integration test';
     const config = { chainId: 11155111, owner, category, deed, testOnly: true };
     const journal = existsSync(file) ? read(file) : { config, transactions: {} };
     assert.deepEqual(journal.config, config);
@@ -66,37 +66,50 @@ async function integration() {
     const tag = await deploy('TAG', [owner, category]);
     const pool = await proxy('ConversionPool', [tag.target, owner, category]);
     await execute('linkTag', tag.setPool.populateTransaction(pool.target));
-    const property = await deploy('Property', ['DAO V2 Sepolia Test', 'TESTPROP', category, owner, owner, 500000000000n]);
+    const property = await deploy('Property', ['Governance V3 Sepolia Test', 'TESTPROP', category, owner, owner, 500000000000n]);
     await execute('allow', pool.addAllowedProperty.populateTransaction(property.target));
     await execute('linkProperty', property.setPool.populateTransaction(pool.target));
     const usd = await deploy('FeesUSDT', []);
     assert.equal(await usd.decimals(), 6n);
-    const fees = await proxy('PropertyFees', [property.target, usd.target, owner, 1000000000000n, owner]);
-    const dao = await proxy('PropertyDAO', [property.target, id(deed), deed, fees.target, owner]);
-    await execute('linkDAO', fees.setDAO.populateTransaction(dao.target));
+    const fees = await proxy('PropertyFees', [property.target, usd.target, owner, owner]);
+    const governance = await proxy('Governance', [property.target, id(deed), deed, fees.target, owner]);
+    await execute('linkGovernance', fees.setGovernance.populateTransaction(governance.target));
     await execute('linkCustody', property.setCustody.populateTransaction(fees.target));
+    const registry = await deploy('BeneficiaryRegistry', [owner]);
+    await execute('linkRegistry', pool.setBeneficiaryRegistry.populateTransaction(registry.target));
+    await execute('register', registry.register.populateTransaction(property.target));
+    assert.equal(await fees.registry(), registry.target);
     assert.equal(await property.custody(), fees.target);
-    assert.equal(await fees.dao(), dao.target);
-    assert.equal(await dao.fees(), fees.target);
-    assert.equal(await dao.candidateMinimum(), 5250000000000n);
-    const amount = await dao.candidateMinimum() + await fees.minimumExtra();
+    assert.equal(await fees.governance(), governance.target);
+    assert.equal(await governance.fees(), fees.target);
+    const amount = await fees.collateral();
+    assert.equal(amount, 2100000000000n);
     await execute('approve', property.approve.populateTransaction(fees.target, amount));
     await execute('deposit', fees.deposit.populateTransaction(amount));
-    await execute('designation', dao.registerInitialDesignation.populateTransaction(owner));
+    await execute('designation', governance.registerInitialDesignation.populateTransaction(owner));
     const direct = [owner, 0, '0x'];
-    await execute('accept', dao.acceptInitialMandate.populateTransaction(1, id(deed), direct));
-    await execute('resign', dao.resign.populateTransaction(1, direct));
-    await execute('open', dao.syncDAO.populateTransaction());
-    assert.equal(await dao.consultationCount(), 1n);
-    assert.equal(await dao.activeMandate(), 0n);
+    await execute('accept', governance.acceptInitialMandate.populateTransaction(1, id(deed), direct));
+    await execute('resign', governance.resign.populateTransaction(1, direct));
+    const debt = (await fees.position(owner)).debtUSDT;
+    if (debt || journal.transactions.mintDebt) {
+        const amountDue = journal.debt ?? String(debt);
+        journal.debt = amountDue;
+        await execute('mintDebt', usd.mint.populateTransaction(owner, amountDue));
+        await execute('approveDebt', usd.approve.populateTransaction(fees.target, amountDue));
+        await execute('payDebt', fees.pay.populateTransaction(amountDue));
+    }
+    await execute('claim', governance.claimMandate.populateTransaction(id(deed), direct));
+    assert.equal(await governance.activeMandate(), 2n);
+    assert.equal(await registry.activeCustody(id(category), owner), fees.target);
+    assert.equal((await fees.position(owner)).active, true);
 
-    const directory = 'deployments/ethereum/sepolia/ITA03A-dao-v2';
+    const directory = 'deployments/ethereum/sepolia/ITA03A-governance-v3';
     mkdirSync(directory, { recursive: true });
     const output = directory + '/manifest.json';
     const manifest = { ...journal, addresses };
     if (existsSync(output)) assert.deepEqual(read(output), manifest);
     else writeFileSync(output, JSON.stringify(manifest, null, 4) + '\n', { flag: 'wx' });
-    console.log('DAO', dao.target);
+    console.log('Governance', governance.target);
 }
 
 integration().catch(error => {

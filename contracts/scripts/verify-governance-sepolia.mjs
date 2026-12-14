@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { writeFileSync, existsSync } from 'node:fs';
 import { Contract, JsonRpcProvider, getAddress, id, keccak256, toBeHex } from 'ethers';
-import { read, artifact } from './dao-sepolia.mjs';
+import { read, artifact } from './governance-sepolia.mjs';
 
 
 async function verify() {
 
-    const directory = 'deployments/ethereum/sepolia/ITA03A-dao-v2';
+    const directory = 'deployments/ethereum/sepolia/ITA03A-governance-v3';
     const { addresses, transactions, config } = read(directory + '/manifest.json');
     if (!process.env.ETHEREUM_RPC_URL) process.loadEnvFile('../.env.ethereum');
     const provider = new JsonRpcProvider(process.env.ETHEREUM_RPC_URL);
@@ -40,24 +40,23 @@ async function verify() {
         report.gasUsed[label] = receipt.gasUsed.toString();
     }
 
-    const dao = new Contract(addresses.PropertyDAO, artifact('PropertyDAO').abi, provider);
-    const vote = await dao.getConsultation(1);
+    const governance = new Contract(addresses.Governance, artifact('Governance').abi, provider);
+    const receipt = await provider.getTransactionReceipt(transactions.claim.hash);
+    assert.equal(receipt.to, governance.target);
+    const registry = new Contract(addresses.BeneficiaryRegistry, artifact('BeneficiaryRegistry').abi, provider);
+    const fees = new Contract(addresses.PropertyFees, artifact('PropertyFees').abi, provider);
+    const pool = new Contract(addresses.ConversionPool, artifact('ConversionPool').abi, provider);
+    assert.equal(await pool.beneficiaryRegistry(), registry.target);
+    assert.equal(await fees.registry(), registry.target);
+    assert.equal(await registry.activeCustody(id(config.category), config.owner, { blockTag: receipt.blockNumber }), fees.target);
+    const started = receipt.logs.filter(log => log.address === governance.target)
+        .map(log => governance.interface.parseLog(log)).find(event => event?.name === 'MandateStarted');
+    assert.equal(started.args.id, 2n);
+    assert.equal(started.args.wallet, config.owner);
+    report.claimTransaction = receipt.hash;
+    report.claimBlock = receipt.blockNumber;
+    report.expiration = Number(started.args.expiration);
     const output = directory + '/verification.json';
-    const snapshotHash = process.env.SNAPSHOT_TX ?? read(output).snapshotTransaction;
-    const receipt = await provider.getTransactionReceipt(snapshotHash);
-    assert.equal(receipt.to, dao.target);
-    assert.equal(receipt.status, 1);
-    const event = receipt.logs.map(log => dao.interface.parseLog(log)).find(log => log?.name === 'SnapshotRecorded');
-    assert.equal(event.args.id, 1n);
-    assert.equal(event.args.blockHash, vote.snapshotHash);
-    assert.equal(event.args.eligibleWeight, vote.eligibleWeight);
-    assert(vote.snapshotReady && vote.eligibleWeight === 21000000000000n);
-    report.snapshotTransaction = snapshotHash;
-    report.snapshotBlock = Number(vote.snapshotBlock);
-    report.snapshotHash = vote.snapshotHash;
-    report.snapshotSupply = String(vote.eligibleWeight);
-    report.gasUsed.recordSnapshot = String(receipt.gasUsed);
-    report.closesAt = Number(vote.closesAt);
     if (existsSync(output)) assert.deepEqual(read(output), report);
     else if (process.argv.includes('--write')) writeFileSync(output, JSON.stringify(report, null, 4) + '\n', { flag: 'wx' });
     console.log(report);

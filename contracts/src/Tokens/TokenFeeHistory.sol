@@ -3,23 +3,28 @@ pragma solidity ^0.8.31;
 
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {Checkpoints} from "@openzeppelin/contracts/utils/structs/Checkpoints.sol";
-import {BalanceHistory} from "./BalanceHistory.sol";
 
 
 interface ITokenFeeHistory {
 
-    function balanceIntegral(address wallet, uint from, uint to) external view returns(BalanceHistory.Integral memory);
-    function feeTermsBefore(uint timestamp) external view returns(uint value, uint supply);
+    struct Terms {
+
+        uint balance;
+        uint value;
+        uint supply;
+        uint until;
+    }
+
+    function feeTermsAt(address wallet, uint timestamp) external view returns(Terms memory);
 }
 
 
 abstract contract TokenFeeHistory is ERC20, ITokenFeeHistory {
 
 
-    using BalanceHistory for BalanceHistory.Trace;
     using Checkpoints for Checkpoints.Trace256;
 
-    mapping(address => BalanceHistory.Trace) private balances;
+    mapping(address => Checkpoints.Trace256) private balances;
     Checkpoints.Trace256 private values;
     Checkpoints.Trace256 private supplies;
 
@@ -27,31 +32,32 @@ abstract contract TokenFeeHistory is ERC20, ITokenFeeHistory {
 
 
 
-    /// @notice Somma il saldo del wallet moltiplicato per i secondi in cui è rimasto uguale nel periodo.
-    /// @param wallet Wallet di cui leggere il saldo.
-    /// @param from Inizio del periodo.
-    /// @param to Fine del periodo, tra `from` e l'ora corrente.
-    /// @return Totale di saldo per secondi, diviso in due parti per contenere numeri grandi.
-    function balanceIntegral(address wallet, uint from, uint to) external view returns(BalanceHistory.Integral memory) {
+    /// @notice Condizioni da applicare da timestamp incluso fino alla prima variazione esclusa.
+    function feeTermsAt(address wallet, uint timestamp) external view returns(Terms memory terms) {
 
-        require(from <= to && to <= block.timestamp, "Invalid balance interval");
-        return balances[wallet].integral(from, to);
+        require(timestamp <= block.timestamp, "Future fee terms");
+        (terms.balance, terms.until) = readAt(balances[wallet], timestamp, type(uint).max);
+        (terms.value, terms.until) = readAt(values, timestamp, terms.until);
+        (terms.supply, terms.until) = readAt(supplies, timestamp, terms.until);
     }
 
 
 
+    function readAt(Checkpoints.Trace256 storage history, uint timestamp, uint until) private view returns(uint value, uint end) {
 
-    /// @notice Legge il valore totale e la quantità di token in circolazione prima dell'ora richiesta.
-    /// @param timestamp Ora da cui risalire al dato precedente.
-    /// @return value Ultimo valore totale salvato prima di quell'ora.
-    /// @return supply Ultima quantità di token in circolazione salvata prima di quell'ora, in unità minime.
-    /// @dev Restituisce zero per ogni dato per cui non ci sono ancora valori salvati.
-    function feeTermsBefore(uint timestamp) external view returns(uint value, uint supply) {
+        uint low;
+        uint high = history.length();
+        while (low < high) {
 
-        if (timestamp == 0) return (0, 0);
-        return (values.upperLookupRecent(timestamp - 1), supplies.upperLookupRecent(timestamp - 1));
+            uint middle = low + (high - low) / 2;
+            if (history._checkpoints[middle]._key > timestamp) high = middle;
+            else low = middle + 1;
+        }
+
+        if (low != 0) value = history._checkpoints[low - 1]._value;
+        end = until;
+        if (low < history.length() && history._checkpoints[low]._key < end) end = history._checkpoints[low]._key;
     }
-
 
 
 
@@ -75,8 +81,8 @@ abstract contract TokenFeeHistory is ERC20, ITokenFeeHistory {
         super._update(from, to, amount);
         if (amount == 0 || from == to) return;
 
-        if (from != address(0)) balances[from].record(balanceOf(from));
-        if (to != address(0)) balances[to].record(balanceOf(to));
+        if (from != address(0)) balances[from].push(block.timestamp, balanceOf(from));
+        if (to != address(0)) balances[to].push(block.timestamp, balanceOf(to));
         if (from == address(0) || to == address(0)) supplies.push(block.timestamp, totalSupply());
     }
 }

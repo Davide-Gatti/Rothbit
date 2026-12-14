@@ -26,10 +26,10 @@ contract BalanceHistoryFormal is Test {
     }
 
 
-    function check(uint from, uint to, uint high, uint low) internal view {
+    function check(uint timestamp, uint balance, uint until) internal view {
 
-        BalanceHistory.Integral memory total = trace.integral(from, to);
-        assert(total.high == high && total.low == low);
+        (uint actual, uint end) = trace.balanceAt(timestamp);
+        assert(actual == balance && end == until);
     }
 
 
@@ -37,138 +37,49 @@ contract BalanceHistoryFormal is Test {
 
         record(1, 0);
         assert(trace.checkpoints.length == 0);
-        check(0, end, 0, 0);
+        check(end, 0, MAX);
     }
 
 
-    function test_beforeFirstRecord(uint96 balance) public {
+    function test_sameSecondKeepsOnlyLastBalance(uint last) public {
 
-        vm.assume(balance > 0);
-        record(100, balance);
-        check(0, 99, 0, 0);
-        check(0, 100, 0, 0);
-        check(100, 101, 0, balance);
-    }
-
-
-    function test_sameSecondKeepsOnlyLastBalance(uint96 last) public {
-
-        record(10, 5);
-        record(10, 0);
-        record(10, last);
-        assert(trace.checkpoints.length == 1);
-        assert(trace.checkpoints[0].balance == last);
-        check(10, 13, 0, 3 * uint(last));
-    }
-
-
-    function test_unchangedBalanceSkipsCheckpoint(uint96 balance) public {
-
-        vm.assume(balance > 0);
-        record(4, balance);
-        record(8, balance);
-        assert(trace.checkpoints.length == 1 && trace.checkpoints[0].timestamp == 4);
-        check(4, 12, 0, 8 * uint(balance));
-    }
-
-
-    function test_zeroDurationAtCheckpoint() public {
-
-        record(3, MAX);
-        record(9, 0);
-        check(9, 9, 0, 0);
-    }
-
-
-    function test_checkpointPreservesPreviousArea(uint96 balance) public {
-
-        vm.assume(balance > 0);
-        record(2, balance);
-        record(6, 0);
-        record(6, 11);
-        assert(trace.checkpoints.length == 2);
-        assert(trace.checkpoints[1].low == 4 * uint(balance));
-        check(1, 8, 0, 4 * uint(balance) + 22);
-    }
-
-
-    function test_partialWindowAcrossChanges(uint64 balance) public {
-
-        vm.assume(balance > 0);
-        record(10, balance);
-        record(16, 0);
-        record(18, 30);
-        check(12, 20, 0, 4 * uint(balance) + 60);
-    }
-
-
-    function test_binarySearchFindsLastAtOrBefore(uint8 end) public {
-
-        record(5, 3);
-        record(10, 7);
-        record(20, 0);
-        record(30, 2);
-        vm.warp(255);
-        uint expected;
-        if (end > 30) expected = 85 + (uint(end) - 30) * 2;
-        else if (end >= 20) expected = 85;
-        else if (end > 10) expected = 15 + (uint(end) - 10) * 7;
-        else if (end > 5) expected = (uint(end) - 5) * 3;
-        check(0, end, 0, expected);
-    }
-
-
-    function test_additivityAcrossBoundary(uint64 a, uint64 b) public {
-
-        vm.assume(a > 0 && b > a);
-        record(1, a);
-        record(4, b);
-        BalanceHistory.Integral memory left = trace.integral(1, 3);
-        BalanceHistory.Integral memory right = trace.integral(3, 8);
-        assert(left.high == 0 && right.high == 0);
-        assert(left.low == 2 * uint(a) && right.low == uint(a) + 4 * uint(b));
-        check(1, 8, 0, left.low + right.low);
-    }
-
-
-    function test_futureRecordsPreserveClosedInterval(uint96 next) public {
-
-        record(10, 8);
-        record(15, 3);
-        check(12, 18, 0, 33);
-        record(18, next);
-        record(20, 0);
-        check(12, 18, 0, 33);
-    }
-
-
-    function test_lowWordCarryAtCheckpoint() public {
-
-        record(1, MAX);
         record(2, 1);
-        record(3, 0);
-        assert(trace.checkpoints[2].high == 1 && trace.checkpoints[2].low == 0);
-        check(1, 3, 1, 0);
-        check(2, 3, 0, 1);
+        record(2, last);
+        assert(trace.checkpoints.length == 1);
+        check(1, 0, 2);
+        check(2, last, MAX);
     }
 
 
-    function test_borrowAcrossWords() public {
+    function test_unchangedBalanceSkipsCheckpoint() public {
 
-        record(1, MAX);
+        record(1, 5);
+        record(3, 5);
         record(6, 0);
-        check(2, 6, 3, MAX - 3);
-        check(4, 5, 0, MAX);
+        assert(trace.checkpoints.length == 2);
+        check(1, 5, 6);
+        check(6, 0, MAX);
+    }
+
+
+    function test_binarySearchFindsLastAtOrBefore(uint8 at) public {
+
+        record(2, 7);
+        record(5, 3);
+        record(8, 0);
+        if (at < 2) check(at, 0, 2);
+        else if (at < 5) check(at, 7, 5);
+        else if (at < 8) check(at, 3, 8);
+        else check(at, 0, MAX);
     }
 
 
     function test_maximumTimestampAndBalance() public {
 
-        uint end = type(uint48).max;
-        record(0, MAX);
-        record(end, 0);
-        assert(trace.checkpoints[1].high == end - 1);
-        check(0, end, end - 1, MAX - end + 1);
+        record(1, MAX);
+        record(type(uint48).max, 0);
+        check(type(uint48).max - 1, MAX, type(uint48).max);
+        check(type(uint48).max, 0, MAX);
     }
 
 
@@ -186,123 +97,6 @@ contract BalanceHistoryFormal is Test {
         vm.expectRevert(abi.encodeWithSignature("SafeCastOverflowedUintDowncast(uint8,uint256)", uint8(48), invalid));
         this.writeBalance(10);
         assert(trace.checkpoints.length == 1 && trace.checkpoints[0].balance == 5);
-    }
-}
-
-
-
-contract HistoryAverageFormal is Test {
-
-    using BalanceHistory for BalanceHistory.Trace;
-
-    BalanceHistory.Trace internal wallet;
-    BalanceHistory.Trace internal custody;
-    uint internal constant MAX = type(uint).max;
-    uint48 internal constant PERIOD = 30 days;
-
-
-    function mean(uint high, uint low, uint held, uint48 duration) internal pure returns(uint) {
-
-        return BalanceHistory.average(BalanceHistory.Integral(high, low), BalanceHistory.Integral(0, held), duration);
-    }
-
-
-    function test_oneSecondIdentity(uint balance) public pure {
-
-        assert(mean(0, balance, 0, 1) == balance);
-    }
-
-
-    function test_floorAfterCombining(uint64 a, uint64 b) public pure {
-
-        assert(mean(0, a, b, 7) == (uint(a) + b) / 7);
-    }
-
-
-    function test_fractionalPartsCombine() public pure {
-
-        assert(mean(0, PERIOD - 1, 1, PERIOD) == 1);
-        assert(mean(0, PERIOD - 2, 1, PERIOD) == 0);
-    }
-
-
-    function test_carryFromCustody() public pure {
-
-        assert(mean(0, MAX, 1, 2) == uint(1) << 255);
-        assert(mean(0, MAX, MAX, 2) == MAX);
-    }
-
-
-    function test_fullRangeMonthlyAverage() public pure {
-
-        assert(mean(PERIOD - 1, MAX - PERIOD + 1, 0, PERIOD) == MAX);
-        assert(mean(PERIOD - 1, MAX - PERIOD, 0, PERIOD) == MAX - 1);
-    }
-
-
-    function test_fullRangeDuration() public pure {
-
-        uint48 duration = type(uint48).max;
-        assert(mean(duration - 1, MAX - duration + 1, 0, duration) == MAX);
-    }
-
-
-    function test_twoHighWordsAndCarry() public pure {
-
-        BalanceHistory.Integral memory a = BalanceHistory.Integral(1, MAX - 1);
-        BalanceHistory.Integral memory b = BalanceHistory.Integral(2, MAX - 2);
-        assert(BalanceHistory.average(a, b, 5) == MAX);
-        assert(BalanceHistory.average(b, a, 5) == MAX);
-    }
-
-
-    function test_depositAndWithdrawalPreserveAverage(uint64 moved) public {
-
-        uint total = type(uint64).max;
-        vm.assume(moved > 0);
-        vm.warp(1);
-        wallet.record(total);
-        vm.warp(5);
-        wallet.record(total - moved);
-        custody.record(moved);
-        vm.warp(12);
-        wallet.record(total);
-        custody.record(0);
-        vm.warp(16);
-        BalanceHistory.Integral memory a = wallet.integral(1, 16);
-        BalanceHistory.Integral memory b = custody.integral(1, 16);
-        assert(b.low == uint(moved) * 7 && b.high == 0);
-        assert(a.low == total * 15 - b.low && a.high == 0);
-        assert(BalanceHistory.average(a, b, 15) == total);
-    }
-
-
-    function test_lateEntryUsesWholeMonth() public {
-
-        vm.warp(1 + 20 days);
-        custody.record(100);
-        vm.warp(1 + PERIOD);
-        assert(BalanceHistory.average(wallet.integral(1, 1 + PERIOD), custody.integral(1, 1 + PERIOD), PERIOD) == 33);
-    }
-
-
-    function averageExternal(uint low, uint held, uint48 duration) external pure returns(uint) {
-
-        return mean(0, low, held, duration);
-    }
-
-
-    function test_zeroDurationRejected() public {
-
-        vm.expectRevert(abi.encodeWithSignature("Panic(uint256)", 0x12));
-        this.averageExternal(1, 0, 0);
-    }
-
-
-    function test_unrepresentableAverageCannotWrap() public {
-
-        vm.expectRevert(abi.encodeWithSignature("Panic(uint256)", 0x11));
-        this.averageExternal(MAX, 1, 1);
     }
 }
 
@@ -330,17 +124,26 @@ contract TokenFeeHistoryFormal is Test {
     }
 
 
-    function terms(ITokenFeeHistory token, uint timestamp, uint value, uint supply) internal view {
+    function terms(ITokenFeeHistory token, uint before, uint value, uint supply) internal view {
 
-        (uint savedValue, uint savedSupply) = token.feeTermsBefore(timestamp);
-        assert(savedValue == value && savedSupply == supply);
+        uint timestamp = before == 0 ? 0 : before - 1;
+        ITokenFeeHistory.Terms memory saved = token.feeTermsAt(address(this), timestamp);
+        assert(saved.value == value && saved.supply == supply);
     }
 
 
     function check(ITokenFeeHistory token, address user, uint from, uint to, uint amount) internal view {
 
-        BalanceHistory.Integral memory total = token.balanceIntegral(user, from, to);
-        assert(total.high == 0 && total.low == amount);
+        uint total;
+        while (from < to) {
+
+            ITokenFeeHistory.Terms memory saved = token.feeTermsAt(user, from);
+            assert(saved.until > from);
+            uint end = saved.until < to ? saved.until : to;
+            total += saved.balance * (end - from);
+            from = end;
+        }
+        assert(total == amount);
     }
 
 
@@ -350,17 +153,15 @@ contract TokenFeeHistoryFormal is Test {
         terms(property, 10, 0, 0);
         terms(property, 11, SUPPLY, SUPPLY);
         terms(tag, 11, 0, 0);
-        check(property, address(this), 0, 10, 0);
+        ITokenFeeHistory.Terms memory initial = property.feeTermsAt(address(this), 0);
+        assert(initial.balance == 0 && initial.until == 10);
     }
 
 
-    function test_invalidIntervals() public {
+    function test_futureTermsRevert() public {
 
-        vm.expectRevert("Invalid balance interval");
-        tag.balanceIntegral(USER, 8, 7);
-        vm.expectRevert("Invalid balance interval");
-        property.balanceIntegral(USER, 5, 11);
-        check(property, USER, 10, 10, 0);
+        vm.expectRevert("Future fee terms");
+        tag.feeTermsAt(USER, 11);
     }
 
 
@@ -528,8 +329,8 @@ contract TokenFeeHistoryFormal is Test {
         vm.prank(address(pool));
         tag.burn(USER, max);
         vm.warp(15);
-        BalanceHistory.Integral memory total = tag.balanceIntegral(USER, 10, 15);
-        assert(total.high == 2 && total.low == max - 2);
+        ITokenFeeHistory.Terms memory saved = tag.feeTermsAt(USER, 10);
+        assert(saved.balance == max && saved.until == 13);
         terms(tag, 13, 0, max);
         terms(tag, 14, 0, 0);
         check(tag, USER, 13, 15, 0);

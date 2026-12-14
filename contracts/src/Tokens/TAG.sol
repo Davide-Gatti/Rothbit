@@ -4,8 +4,23 @@ pragma solidity ^0.8.31;
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
-import {ITAG} from "./Interfaces/ITAG.sol";
 import {TokenFeeHistory} from "./TokenFeeHistory.sol";
+
+
+
+interface ITAG {
+    function getTAG() external view returns(string memory);
+
+    /// @notice Restituisce il valore totale della supply nella scala in USD usata dalla pool.
+    function getValue() external view returns (uint256);
+
+    function updateValue(uint256 value) external;
+
+    function mint(address to, uint256 amount) external;
+
+    function burn(address from, uint256 amount) external;
+}
+
 
 
 interface ITAGPool {

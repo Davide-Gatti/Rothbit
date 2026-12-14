@@ -177,7 +177,7 @@ contract PropertyCategoryTest is RealTokens {
         vm.mockCall(address(property), abi.encodeWithSignature("getTAG()"), abi.encode("ITA09C"));
         vm.prank(address(property));
         vm.expectRevert("Property TAG must be the same as pool TAG");
-        pool.onPropertyMint(supply - 1);
+        pool.onPropertyBurn(supply - 1);
         assertEq(property.totalSupply(), supply);
     }
 
@@ -196,7 +196,7 @@ contract PropertyCategoryTest is RealTokens {
         pool.updatePropertyValue(address(property), INITIAL_SUPPLY);
         vm.prank(address(property));
         vm.expectRevert("Property pool mismatch");
-        pool.onPropertyMint(1);
+        pool.onPropertyBurn(1);
         assertEq(snapshot(alice), before);
     }
 }

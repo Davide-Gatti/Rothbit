@@ -20,7 +20,7 @@ if [[ $# == 0 ]]; then
 import json
 from pathlib import Path
 suites = json.loads(Path('tests.json').read_text())['test/formal/History.t.sol']
-if set(suites) != {'BalanceHistoryFormal', 'HistoryAverageFormal', 'TokenFeeHistoryFormal'} or not all(suites.values()):
+if set(suites) != {'BalanceHistoryFormal', 'TokenFeeHistoryFormal'} or not all(suites.values()):
     raise SystemExit('Suite mancanti o vuote')
 for suite, tests in suites.items():
     for name in tests:
@@ -36,7 +36,7 @@ else
 fi
 
 failed=0
-scripts/formal.sh "$action" 'BalanceHistoryFormal.test_' --match-test 'HistoryAverageFormal.test_' \
+scripts/formal.sh "$action" 'BalanceHistoryFormal.test_' \
     --match-test 'TokenFeeHistoryFormal.test_' --workers "${FORMAL_WORKERS:-6}" \
     --max-depth 4000 --smt-timeout 1200 --smt-retry-limit 1 || failed=1
 scripts/formal.sh list | tee list.log

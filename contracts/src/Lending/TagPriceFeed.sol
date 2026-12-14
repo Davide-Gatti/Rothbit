@@ -3,7 +3,25 @@ pragma solidity ^0.8.31;
 
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
-import {AggregatorV3Interface} from "./AggregatorV3Interface.sol";
+
+
+
+/// @notice Interfaccia dei proxy Chainlink Data Feeds.
+interface AggregatorV3Interface {
+
+    function decimals() external view returns(uint8);
+    function description() external view returns(string memory);
+    function version() external view returns(uint256);
+
+    function getRoundData(uint80 _roundId) external view returns(
+        uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound
+    );
+
+    function latestRoundData() external view returns(
+        uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound
+    );
+}
+
 
 
 contract TagPriceFeed is Ownable2Step, AggregatorV3Interface {

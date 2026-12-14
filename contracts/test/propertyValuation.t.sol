@@ -166,12 +166,12 @@ contract PropertyValuationTest is RealTokens {
         assertEq(quote.totalSupply(), INITIAL_SUPPLY);
     }
 
-    function test_mintNotificationRejectsUnauthorizedCaller() public {
+    function test_burnNotificationRejectsUnauthorizedCaller() public {
         vm.expectRevert("Property not allowed");
-        pool.onPropertyMint(INITIAL_SUPPLY);
+        pool.onPropertyBurn(INITIAL_SUPPLY);
         vm.prank(alice);
         vm.expectRevert("Property not allowed");
-        pool.onPropertyMint(INITIAL_SUPPLY);
+        pool.onPropertyBurn(INITIAL_SUPPLY);
         assertEq(tag.getValue(), INITIAL_SUPPLY);
     }
 

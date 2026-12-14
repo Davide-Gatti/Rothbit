@@ -49,8 +49,9 @@ if (values.contract) {
 
 for (const contract of [
   'src/ConversionPool.sol:ConversionPool',
+  'src/Lending/LendingPool.sol:LendingPool',
   'src/PropertyFees.sol:PropertyFees',
-  'src/DAO/PropertyDAO.sol:PropertyDAO',
+  'src/Governance.sol:Governance',
 ]) {
   const result = await validate(contract);
   console.log(result.explain());
